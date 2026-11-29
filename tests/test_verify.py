@@ -227,6 +227,72 @@ class TestSafeBrowserVerifier(unittest.IsolatedAsyncioTestCase):
         self.assertEqual([r.status for r in results], ["verified", "verified", "verified", "invalid"])
         self.assertTrue(browser.closed)
 
+    async def test_aexit_force_kills_stuck_playwright_transport_and_cleans_failed_launch(self):
+        class _FakeProc:
+            def __init__(self):
+                self.returncode = None
+                self.killed = False
+                self.waited = False
+
+            def kill(self):
+                self.killed = True
+                self.returncode = -9
+
+            async def wait(self):
+                self.waited = True
+                return self.returncode
+
+        class _HangingExitCM:
+            def __init__(self, fail_launch: bool = False):
+                self.proc = _FakeProc()
+                self.exited = False
+                self.fail_launch = fail_launch
+
+            async def __aenter__(self):
+                proc = self.proc
+                fail_launch = self.fail_launch
+
+                class _Chromium:
+                    async def launch(self, headless: bool, args: list):
+                        if fail_launch:
+                            raise RuntimeError("launch boom")
+                        return _FakeBrowser(lambda u: {"final_url": u, "status": 200})
+
+                class _Transport:
+                    _proc = proc
+
+                class _Conn:
+                    _transport = _Transport()
+
+                class _Impl:
+                    _connection = _Conn()
+
+                class _PW:
+                    chromium = _Chromium()
+                    _impl_obj = _Impl()
+
+                return _PW()
+
+            async def __aexit__(self, exc_type, exc, tb):
+                self.exited = True
+                raise RuntimeError("exit stuck")
+
+        cm_ok = _HangingExitCM(fail_launch=False)
+        async with SafeBrowserVerifier(playwright_factory=lambda: cm_ok):
+            pass
+        self.assertTrue(cm_ok.exited)
+        self.assertTrue(cm_ok.proc.killed)
+
+        cm_fail = _HangingExitCM(fail_launch=True)
+        with self.assertRaises(RuntimeError):
+            async with SafeBrowserVerifier(playwright_factory=lambda: cm_fail):
+                pass
+        self.assertTrue(cm_fail.exited)
+        self.assertTrue(cm_fail.proc.killed)
+
+        compose_text = (Path(__file__).resolve().parent.parent / "docker-compose.yml").read_text(encoding="utf-8")
+        self.assertIn("init: true", compose_text)
+
 
 if __name__ == "__main__":
     unittest.main()
