@@ -350,6 +350,44 @@ class SafeBrowserVerifier:
         self._playwright: Any = None
         self._browser: Any = None
 
+    @staticmethod
+    def _extract_transport_proc(playwright_obj: Any) -> Any:
+        impl = getattr(playwright_obj, "_impl_obj", None)
+        conn = getattr(impl, "_connection", None)
+        transport = getattr(conn, "_transport", None)
+        return getattr(transport, "_proc", None)
+
+    @staticmethod
+    async def _force_kill_proc(proc: Any) -> None:
+        if proc is None or getattr(proc, "returncode", None) is not None:
+            return
+        try:
+            proc.kill()
+        except Exception:
+            return
+        wait_fn = getattr(proc, "wait", None)
+        if callable(wait_fn):
+            try:
+                res = wait_fn()
+                if asyncio.iscoroutine(res):
+                    await asyncio.wait_for(res, timeout=2.0)
+            except Exception:
+                pass
+
+    @staticmethod
+    def _reap_zombie_children() -> None:
+        if not hasattr(os, "waitpid") or not hasattr(os, "WNOHANG"):
+            return
+        while True:
+            try:
+                pid, _ = os.waitpid(-1, os.WNOHANG)
+                if pid == 0:
+                    break
+            except ChildProcessError:
+                break
+            except Exception:
+                break
+
     async def __aenter__(self) -> "SafeBrowserVerifier":
         if self._playwright_factory is None:
             from playwright.async_api import async_playwright
@@ -359,31 +397,36 @@ class SafeBrowserVerifier:
         self._playwright_cm = self._playwright_factory()
         self._playwright = await self._playwright_cm.__aenter__()
         try:
-            self._browser = await self._playwright.chromium.launch(
-                headless=True,
-                args=CHROMIUM_ARGS,
-            )
-        except Exception as exc:
-            if "executable doesn't exist" not in str(exc).lower():
-                raise
-            # Local dev fallback when Playwright bundled Chromium isn't installed.
-            launched = None
-            for channel in ("chrome", "msedge"):
-                try:
-                    launched = await self._playwright.chromium.launch(
-                        headless=True,
-                        channel=channel,
-                        args=CHROMIUM_ARGS,
-                    )
-                    break
-                except Exception:
-                    continue
-            if launched is None:
-                raise
-            self._browser = launched
+            try:
+                self._browser = await self._playwright.chromium.launch(
+                    headless=True,
+                    args=CHROMIUM_ARGS,
+                )
+            except Exception as exc:
+                if "executable doesn't exist" not in str(exc).lower():
+                    raise
+                # Local dev fallback when Playwright bundled Chromium isn't installed.
+                launched = None
+                for channel in ("chrome", "msedge"):
+                    try:
+                        launched = await self._playwright.chromium.launch(
+                            headless=True,
+                            channel=channel,
+                            args=CHROMIUM_ARGS,
+                        )
+                        break
+                    except Exception:
+                        continue
+                if launched is None:
+                    raise
+                self._browser = launched
+        except Exception:
+            await self.__aexit__(None, None, None)
+            raise
         return self
 
     async def __aexit__(self, exc_type: Any, exc: Any, tb: Any) -> None:
+        proc = self._extract_transport_proc(self._playwright)
         if self._browser is not None:
             try:
                 await asyncio.wait_for(self._browser.close(), timeout=5.0)
@@ -397,6 +440,8 @@ class SafeBrowserVerifier:
                 pass
             self._playwright_cm = None
             self._playwright = None
+        await self._force_kill_proc(proc)
+        self._reap_zombie_children()
 
     async def verify_url(self, raw_url: str, url_id: Optional[int] = None) -> VerifyResult:
         """Open a single URL in a disposable context and collect redirect + page artifacts."""
