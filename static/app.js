@@ -1,16 +1,319 @@
 (() => {
   "use strict";
 
-  const PAGE_SIZE = 15;        // tarikan awal & ukuran refill
-  const REFILL_THRESHOLD = 6;  // refill saat sisa antrean <= 6
-  const PRELOAD_AHEAD = 3;     // preload screenshot 3 item berikutnya
+  const PAGE_SIZE = 15;
+  const REFILL_THRESHOLD = 6;
+  const PRELOAD_AHEAD = 3;
+
+  const I18N = {
+    id: {
+      pageTitle: "id-scam-pipeline — Dashboard",
+      navDashboard: "Dashboard",
+      navCollect: "Kumpulkan",
+      navReview: "Review",
+      navExport: "Ekspor & Lapor",
+      portalLink: "Portal Target",
+      portalTitle: "Buka portal target pelaporan",
+      reviewerTitle: "Identitas reviewer aktif",
+      guideBtn: "Panduan",
+      refreshBtn: "Muat Ulang",
+      logoutBtn: "Keluar",
+      heroEyebrow: "Total Situs Terpantau",
+      dashStartReview: "Mulai Review",
+      btnExportShort: "Salin 20 Tautan",
+      dashPipelineReady: "Pipeline Siap",
+      dashPipelineRunning: "Pipeline Berjalan",
+      recentBatchesTitle: "Aktivitas Batch Terbaru",
+      recentBatchesSub: "Daftar batch ekspor terakhir beserta status pelaporannya",
+      seeAllBtn: "Lihat Semua →",
+      colBatch: "Batch",
+      colDate: "Tanggal",
+      colLinks: "Jumlah",
+      colStatus: "Status",
+      colAction: "Aksi",
+      chartTitle: "Distribusi Status",
+      chartSub: "Proporsi seluruh tautan di database",
+      totalLabel: "Total",
+      funnelTitle: "Alur Progres Pipeline",
+      funnelSub: "Perbandingan setiap tahap dari masuk hingga lapor",
+      btnReverifyShort: "Cek Ulang Siap Ekspor",
+      pctOfTotal: "{p}% dari total",
+      stNew: "Baru",
+      stNewLower: "baru",
+      stUnscored: "Belum Dinilai AI",
+      stUnscoredLower: "belum dinilai",
+      stAiScored: "Sudah Dinilai AI",
+      stReadyReview: "Siap Review",
+      stSkipped: "Dilewati",
+      stReadyExport: "Siap Ekspor",
+      stNotSubmitted: "Belum Dilaporkan",
+      stSubmitted: "Sudah Dilaporkan",
+      stClaimed: "Diklaim Pihak Lain",
+      stDead: "Mati / Terblokir",
+      stDropped: "Mati / Dilewati",
+      autoPipelineTitle: "Pipeline Otomatis",
+      autoStatusReady: "Siap menjalankan siklus otomatis (Cari Domain → Verifikasi → Nilai AI).",
+      modeLabel: "Mode",
+      modeReviewFirst: "Review Dulu",
+      modeFullAuto: "Kirim Otomatis (AI)",
+      intervalLabel: "Jeda",
+      aiApiToggle: "AI API",
+      runOnceBtn: "Jalankan 1x",
+      startAutoBtn: "Mulai Otomatis",
+      stopAutoBtn: "Hentikan Otomatis",
+      manualToolsTitle: "Alat Manual",
+      manualToolsSub: "Jalankan setiap tahap secara terpisah bila diperlukan",
+      tool1Title: "1. Cari Domain Baru",
+      tool1Desc: "Tangkap domain mencurigakan secara pasif ke status Baru.",
+      tool1Badge: "Pasif",
+      srcCtLogs: "CT Logs (Cloudflare + DigiCert)",
+      srcFeeds: "Umpan Publik (OpenPhish + PhishingDB)",
+      srcCrtsh: "crt.sh (7 hari terakhir)",
+      maxLabel: "Maks",
+      durationLabel: "Durasi",
+      btnCollect: "Cari Domain Baru",
+      tool2Title: "2. Tambah Tautan Manual",
+      tool2Desc: "Normalisasi dan deduplikasi otomatis (1 tautan per baris).",
+      tool2Badge: "1 / baris",
+      ingestPlaceholder: "contoh-slot88.id\nhttps://pinjol-ilegal.com/daftar",
+      btnIngest: "Masukkan ke Antrean",
+      tool3Title: "3. Verifikasi Browser & Tangkapan Layar",
+      tool3Desc: "Buka situs berstatus Baru di browser terisolasi dan ambil tangkapan layar.",
+      batchSizeLabel: "Jumlah",
+      urlUnit: "tautan",
+      btnVerify: "Verifikasi & Ambil Gambar",
+      btnReverify: "Cek Ulang Daftar Siap Ekspor",
+      tool4Title: "4. Klasifikasi AI",
+      tool4Desc: "Beri kategori, skor keyakinan, dan alasan singkat pada situs terverifikasi.",
+      btnTriageApi: "Nilai via API",
+      btnTriageExport: "Salin Prompt 30",
+      triagePlaceholder: "Tempel JSON hasil klasifikasi dari web-chat AI...",
+      btnTriageImport: "Impor Hasil AI",
+      reviewQueueTitle: "Antrean Review",
+      filterAll: "Semua",
+      filterIllegal: "Ilegal",
+      filterJudol: "Judol",
+      goExportBtn: "Ke Ekspor & Lapor →",
+      inspectorEmpty: "Pilih kartu di galeri atau buka tab Kumpulkan untuk mengambil situs baru.",
+      zoomHint: "Klik untuk memperbesar gambar",
+      metaStatus: "Status",
+      metaUrl: "Tautan",
+      metaFinal: "Tujuan",
+      metaTitle: "Judul",
+      metaAi: "Penilaian AI",
+      metaLock: "Kunci",
+      lockOpen: "Terbuka",
+      noteLabel: "Catatan (tekan N lalu Enter)",
+      notePlaceholder: "Alasan singkat maks 140 karakter...",
+      btnApprove: "Setujui",
+      btnApproveNote: "+ Catatan",
+      btnSkip: "Lewati",
+      approveHint: "Setujui memindahkan situs ke antrean Siap Ekspor di tab Ekspor & Lapor.",
+      pageTextSummary: "Teks halaman",
+      noSnippet: "(Tidak ada teks terekstrak)",
+      noTitle: "Tanpa judul",
+      noShot: "Tanpa tangkapan layar",
+      noAiNote: "Belum ada catatan AI",
+      scApprove: "Setujui",
+      scNote: "Catatan",
+      scSkip: "Lewati",
+      scNav: "Navigasi",
+      scClose: "Tutup",
+      exportHeroTitle: "Ekspor Batch & Pelaporan",
+      exportHeroDesc: "Tautan yang disetujui masuk ke daftar Siap Ekspor. Buat batch baru berisi 20 tautan, lalu salin atau kirim otomatis ke portal target.",
+      btnExport: "Salin 20 Tautan Berikutnya",
+      btnAutoSubmit: "Kirim Otomatis Batch",
+      batchHistoryTitle: "Riwayat Batch",
+      closeBtn: "Tutup",
+      exportModalDesc: "Batch ini berstatus Belum Dilaporkan. Setelah dikirim di portal resmi, klik Tandai Sudah Dilaporkan.",
+      markSubmittedBtn: "Tandai Sudah Dilaporkan",
+      markClaimedBtn: "Diklaim Pihak Lain",
+      copyClipboardBtn: "Salin ke Papan Klip",
+      copyShortBtn: "Salin",
+      autoSubmitShortBtn: "Kirim Otomatis",
+      submittedShortBtn: "Dilaporkan",
+      claimedShortBtn: "Diklaim",
+      viewLinks: "Lihat {n} tautan",
+      linkCount: "{n} tautan",
+      batchCount: "{n} batch",
+      batchCountFiltered: "{shown} dari {total} batch",
+      emptyBatchAll: "Belum ada riwayat batch ekspor.",
+      emptyBatchFilter: "Tidak ada batch yang cocok dengan filter ini.",
+      emptyQueueAll: "Antrean review kosong. Buka tab Kumpulkan untuk mencari dan memverifikasi situs baru.",
+      emptyQueueIllegal: "Semua {n} situs saat ini berkategori legal. Klik Semua untuk menampilkannya.",
+      hiddenBenign: "{shown} tampil · {hidden} legal disembunyikan",
+      helpModalTitle: "Panduan Alur Status & Pintasan",
+      helpStep1: "1. Kumpulkan: Domain baru masuk sebagai Baru, diverifikasi browser menjadi Belum Dinilai AI (atau dibuang jika mati/terblokir), lalu diklasifikasi menjadi Sudah Dinilai AI.",
+      helpStep2: "2. Review: Periksa tangkapan layar lalu tekan A/N untuk Setujui (masuk ke Siap Ekspor) atau X untuk Lewati.",
+      helpStep3: "3. Ekspor & Lapor: Klik Salin 20 Tautan Berikutnya untuk membuat batch berstatus Belum Dilaporkan. Setelah dikirim ke portal, ubah status menjadi Sudah Dilaporkan atau Diklaim Pihak Lain.",
+      helpShortcutsTitle: "Pintasan di Tab Review",
+      toastStopped: "Mode otomatis dihentikan.",
+      toastStarted: "Mode otomatis dimulai.",
+      toastCopiedBatch: "Batch #{id} ({n} tautan) disalin ke papan klip.",
+      toastCopiedClip: "Daftar tautan disalin ke papan klip.",
+      toastNoApproved: "Belum ada tautan Siap Ekspor (Setujui situs dulu di tab Review).",
+      toastNotePrompt: "Tulis catatan (maks 140 karakter), lalu tekan Enter untuk menyetujui.",
+    },
+    en: {
+      pageTitle: "id-scam-pipeline — Dashboard",
+      navDashboard: "Dashboard",
+      navCollect: "Collect",
+      navReview: "Review",
+      navExport: "Export & Submit",
+      portalLink: "Target Portal",
+      portalTitle: "Open reporting target portal",
+      reviewerTitle: "Active reviewer identity",
+      guideBtn: "Guide",
+      refreshBtn: "Refresh",
+      logoutBtn: "Sign Out",
+      heroEyebrow: "Total Tracked Sites",
+      dashStartReview: "Start Review",
+      btnExportShort: "Copy Next 20",
+      dashPipelineReady: "Pipeline Ready",
+      dashPipelineRunning: "Pipeline Running",
+      recentBatchesTitle: "Recent Batch Activity",
+      recentBatchesSub: "Latest exported batches and their submission status",
+      seeAllBtn: "See All →",
+      colBatch: "Batch",
+      colDate: "Date",
+      colLinks: "Links",
+      colStatus: "Status",
+      colAction: "Action",
+      chartTitle: "Status Distribution",
+      chartSub: "Share of all URLs across pipeline stages",
+      totalLabel: "Total",
+      funnelTitle: "Pipeline Progress",
+      funnelSub: "Volume comparison across each stage",
+      btnReverifyShort: "Re-verify Ready",
+      pctOfTotal: "{p}% of total",
+      stNew: "New",
+      stNewLower: "new",
+      stUnscored: "Unscored",
+      stUnscoredLower: "unscored",
+      stAiScored: "AI Scored",
+      stReadyReview: "Review Queue",
+      stSkipped: "Skipped",
+      stReadyExport: "Ready to Export",
+      stNotSubmitted: "Not Submitted",
+      stSubmitted: "Submitted",
+      stClaimed: "Claimed External",
+      stDead: "Dead / Blocked",
+      stDropped: "Dead / Skipped",
+      autoPipelineTitle: "Auto Pipeline",
+      autoStatusReady: "Ready to run automated cycles (Discover → Verify → AI Score).",
+      modeLabel: "Mode",
+      modeReviewFirst: "Review First",
+      modeFullAuto: "Auto Submit (AI)",
+      intervalLabel: "Interval",
+      aiApiToggle: "AI API",
+      runOnceBtn: "Run 1x",
+      startAutoBtn: "Start Auto",
+      stopAutoBtn: "Stop Auto",
+      manualToolsTitle: "Manual Tools",
+      manualToolsSub: "Run individual pipeline stages on demand",
+      tool1Title: "1. Discover New Domains",
+      tool1Desc: "Passively capture suspicious domains into the New queue.",
+      tool1Badge: "Passive",
+      srcCtLogs: "CT Logs (Cloudflare + DigiCert)",
+      srcFeeds: "Public Feeds (OpenPhish + PhishingDB)",
+      srcCrtsh: "crt.sh (last 7 days)",
+      maxLabel: "Max",
+      durationLabel: "Duration",
+      btnCollect: "Discover Domains",
+      tool2Title: "2. Add Manual URLs",
+      tool2Desc: "Automatic normalization and deduplication (1 URL per line).",
+      tool2Badge: "1 / line",
+      ingestPlaceholder: "example-slot88.id\nhttps://illegal-loan.com/register",
+      btnIngest: "Add to Queue",
+      tool3Title: "3. Browser Verify & Capture",
+      tool3Desc: "Open New URLs in an isolated browser and capture screenshots.",
+      batchSizeLabel: "Batch",
+      urlUnit: "URLs",
+      btnVerify: "Verify & Capture",
+      btnReverify: "Re-verify Ready to Export",
+      tool4Title: "4. AI Classification",
+      tool4Desc: "Assign category, confidence score, and concise reason to verified sites.",
+      btnTriageApi: "Score via API",
+      btnTriageExport: "Copy Prompt 30",
+      triagePlaceholder: "Paste JSON classification response from AI web-chat...",
+      btnTriageImport: "Import AI Results",
+      reviewQueueTitle: "Review Queue",
+      filterAll: "All",
+      filterIllegal: "Illegal Only",
+      filterJudol: "Gambling",
+      goExportBtn: "Go to Export →",
+      inspectorEmpty: "Select a card from the gallery or open the Collect tab to fetch new sites.",
+      zoomHint: "Click to zoom image",
+      metaStatus: "Status",
+      metaUrl: "URL",
+      metaFinal: "Final URL",
+      metaTitle: "Title",
+      metaAi: "AI Score",
+      metaLock: "Lock",
+      lockOpen: "Unlocked",
+      noteLabel: "Note (press N then Enter)",
+      notePlaceholder: "Short reason up to 140 characters...",
+      btnApprove: "Approve",
+      btnApproveNote: "+ Note",
+      btnSkip: "Skip",
+      approveHint: "Approve moves this site to Ready to Export in the Export tab.",
+      pageTextSummary: "Page text",
+      noSnippet: "(No extracted text)",
+      noTitle: "Untitled",
+      noShot: "No screenshot",
+      noAiNote: "No AI note yet",
+      scApprove: "Approve",
+      scNote: "Note",
+      scSkip: "Skip",
+      scNav: "Navigate",
+      scClose: "Close",
+      exportHeroTitle: "Batch Export & Submission",
+      exportHeroDesc: "Approved links queue up in Ready to Export. Create a 20-link batch, then copy or auto-submit to the target portal.",
+      btnExport: "Copy Next 20 Links",
+      btnAutoSubmit: "Auto Submit Batch",
+      batchHistoryTitle: "Batch History",
+      closeBtn: "Close",
+      exportModalDesc: "This batch is marked Not Submitted. After submitting on the portal, click Mark Submitted.",
+      markSubmittedBtn: "Mark Submitted",
+      markClaimedBtn: "Claimed External",
+      copyClipboardBtn: "Copy to Clipboard",
+      copyShortBtn: "Copy",
+      autoSubmitShortBtn: "Auto Submit",
+      submittedShortBtn: "Submitted",
+      claimedShortBtn: "Claimed",
+      viewLinks: "View {n} links",
+      linkCount: "{n} links",
+      batchCount: "{n} batches",
+      batchCountFiltered: "{shown} of {total} batches",
+      emptyBatchAll: "No export batches yet.",
+      emptyBatchFilter: "No batches match this filter.",
+      emptyQueueAll: "Review queue is empty. Open Collect to discover and verify sites.",
+      emptyQueueIllegal: "All {n} sites are currently benign. Click All to show them.",
+      hiddenBenign: "{shown} shown · {hidden} benign hidden",
+      helpModalTitle: "Status Flow & Shortcuts Guide",
+      helpStep1: "1. Collect: New domains enter as New, get verified into Unscored (or dropped if dead/blocked), then classified into AI Scored.",
+      helpStep2: "2. Review: Inspect screenshots, press A/N to Approve (moves to Ready to Export) or X to Skip.",
+      helpStep3: "3. Export & Submit: Click Copy Next 20 Links to create a Not Submitted batch. After reporting, mark as Submitted or Claimed External.",
+      helpShortcutsTitle: "Shortcuts in Review Tab",
+      toastStopped: "Auto mode stopped.",
+      toastStarted: "Auto mode started.",
+      toastCopiedBatch: "Batch #{id} ({n} links) copied to clipboard.",
+      toastCopiedClip: "Links copied to clipboard.",
+      toastNoApproved: "No Ready to Export links yet (approve sites in Review first).",
+      toastNotePrompt: "Edit note (max 140 chars), then press Enter to Approve.",
+    },
+  };
 
   const state = {
+    lang: localStorage.getItem("ui_lang") === "en" ? "en" : "id",
+    counts: {},
     items: [],
     batches: [],
     lastExportBatchId: null,
     selectedIndex: -1,
+    activeTab: localStorage.getItem("active_tab") || "dashboard",
     filterMode: localStorage.getItem("gallery_filter") || "all",
+    batchFilter: "all",
     autoLoop: false,
     autoRunning: false,
     autoCycle: 0,
@@ -20,25 +323,79 @@
     exhausted: false,
     epoch: 0,
     lockTimer: null,
-    pending: new Map(),   // id -> item (keputusan optimistik yang belum dikonfirmasi API)
+    pending: new Map(),
     preloaded: new Set(),
     preloadRefs: [],
   };
 
+  function t(key, vars = {}) {
+    const dict = I18N[state.lang] || I18N.id;
+    let text = dict[key] ?? I18N.id[key] ?? key;
+    for (const [k, v] of Object.entries(vars)) {
+      text = text.replace(`{${k}}`, String(v));
+    }
+    return text;
+  }
+
+  function friendlyStatus(st) {
+    const map = {
+      new: "stNew",
+      verified: "stUnscored",
+      triaged: "stAiScored",
+      ai_scored: "stAiScored",
+      approved: "stReadyExport",
+      skipped: "stSkipped",
+      exported: "stNotSubmitted",
+      submitted: "stSubmitted",
+      claimed_external: "stClaimed",
+      dead_or_blocked: "stDead",
+    };
+    const key = map[String(st || "").toLowerCase()];
+    return key ? t(key) : String(st || "unknown");
+  }
+
+  function fmtNum(n) {
+    const locale = state.lang === "en" ? "en-US" : "id-ID";
+    return Number(n || 0).toLocaleString(locale);
+  }
+
   const els = {
-    workbench: document.getElementById("workbench"),
     gallery: document.getElementById("gallery"),
     reviewer: document.getElementById("reviewerInput"),
-    cntNew: document.getElementById("cntNew"),
+    reviewerAvatar: document.getElementById("reviewerAvatar"),
+    dashHeroReviewer: document.getElementById("dashHeroReviewer"),
+    dashTotal: document.getElementById("dashTotal"),
+    dashQueue: document.getElementById("dashQueue"),
+    dashQueueSub: document.getElementById("dashQueueSub"),
+    dashApproved: document.getElementById("dashApproved"),
+    dashApprovedSub: document.getElementById("dashApprovedSub"),
+    dashExported: document.getElementById("dashExported"),
+    dashExportedSub: document.getElementById("dashExportedSub"),
+    dashSubmitted: document.getElementById("dashSubmitted"),
+    dashSubmittedSub: document.getElementById("dashSubmittedSub"),
+    dashAutoDot: document.getElementById("dashAutoDot"),
+    dashAutoLabel: document.getElementById("dashAutoLabel"),
+    dashRecentBatches: document.getElementById("dashRecentBatches"),
+    donutSvg: document.getElementById("donutSvg"),
+    donutCenterVal: document.getElementById("donutCenterVal"),
+    donutLegend: document.getElementById("donutLegend"),
+    chartTotalChip: document.getElementById("chartTotalChip"),
+    dashFunnel: document.getElementById("dashFunnel"),
     cntNewInline: document.getElementById("cntNewInline"),
     cntVerifiedInline: document.getElementById("cntVerifiedInline"),
     cntQueue: document.getElementById("cntQueue"),
-    cntApproved: document.getElementById("cntApproved"),
-    cntExported: document.getElementById("cntExported"),
-    cntSubmitted: document.getElementById("cntSubmitted"),
+    cntApprovedNav: document.getElementById("cntApprovedNav"),
+    cntApprovedInline: document.getElementById("cntApprovedInline"),
+    cntApprovedExport: document.getElementById("cntApprovedExport"),
+    cntExportedExport: document.getElementById("cntExportedExport"),
+    cntSubmittedExport: document.getElementById("cntSubmittedExport"),
     cntClaimed: document.getElementById("cntClaimed"),
-    cntSkipped: document.getElementById("cntSkipped"),
+    bfCntAll: document.getElementById("bfCntAll"),
+    bfCntUnsubmitted: document.getElementById("bfCntUnsubmitted"),
+    bfCntSubmitted: document.getElementById("bfCntSubmitted"),
+    bfCntClaimed: document.getElementById("bfCntClaimed"),
     autoDot: document.getElementById("autoDot"),
+    autoDotNav: document.getElementById("autoDotNav"),
     autoSubmitMode: document.getElementById("autoSubmitMode"),
     autoInterval: document.getElementById("autoInterval"),
     autoIncludeAi: document.getElementById("autoIncludeAi"),
@@ -76,21 +433,52 @@
     exportTextarea: document.getElementById("exportTextarea"),
     zoomModal: document.getElementById("zoomModal"),
     zoomImg: document.getElementById("zoomImg"),
+    helpModal: document.getElementById("helpModal"),
     toast: document.getElementById("toast"),
     filterSummary: document.getElementById("filterSummary"),
     btnFilterAll: document.getElementById("btnFilterAll"),
     btnFilterIllegal: document.getElementById("btnFilterIllegal"),
+    btnFilterJudol: document.getElementById("btnFilterJudol"),
+    btnTheme: document.getElementById("btnTheme"),
+    themeIconSun: document.getElementById("themeIconSun"),
+    themeIconMoon: document.getElementById("themeIconMoon"),
   };
 
   /* Helpers */
-  const savedReviewer = localStorage.getItem("reviewer_name");
-  if (savedReviewer) els.reviewer.value = savedReviewer;
-  els.reviewer.addEventListener("change", () => {
-    localStorage.setItem("reviewer_name", getReviewer());
-  });
-
   function getReviewer() {
     return (els.reviewer.value || "").trim() || "member-1";
+  }
+
+  function syncReviewerAvatar() {
+    const rev = getReviewer();
+    if (els.reviewerAvatar) els.reviewerAvatar.textContent = rev.charAt(0).toUpperCase() || "R";
+    if (els.dashHeroReviewer) els.dashHeroReviewer.textContent = `@${rev}`;
+  }
+
+  const isAuthLocked = els.reviewer.hasAttribute("readonly");
+  if (!isAuthLocked) {
+    const savedReviewer = localStorage.getItem("reviewer_name");
+    if (savedReviewer) els.reviewer.value = savedReviewer;
+  }
+  syncReviewerAvatar();
+  els.reviewer.addEventListener("change", () => {
+    if (isAuthLocked) return;
+    localStorage.setItem("reviewer_name", getReviewer());
+    syncReviewerAvatar();
+    state.items = [];
+    state.exhausted = false;
+    loadQueue();
+  });
+
+  const btnLogout = document.getElementById("btnLogout");
+  if (btnLogout) {
+    btnLogout.addEventListener("click", async () => {
+      try {
+        await fetch("/api/auth/logout", { method: "POST" });
+      } finally {
+        window.location.href = "/login";
+      }
+    });
   }
 
   let toastTimer = null;
@@ -120,9 +508,19 @@
   function formatTime(iso) {
     if (!iso) return "-";
     const d = new Date(iso);
+    const locale = state.lang === "en" ? "en-US" : "id-ID";
     return Number.isNaN(d.getTime())
       ? String(iso)
-      : d.toLocaleString("id-ID", { dateStyle: "short", timeStyle: "short" });
+      : d.toLocaleString(locale, { dateStyle: "short", timeStyle: "short" });
+  }
+
+  function setText(el, val) {
+    if (el) el.textContent = String(val);
+  }
+
+  function bumpCount(el, delta) {
+    if (!el) return;
+    el.textContent = String(Math.max(0, (Number(el.textContent) || 0) + delta));
   }
 
   function updateNoteCounter() {
@@ -131,11 +529,16 @@
   els.noteInput.addEventListener("input", updateNoteCounter);
 
   function visibleItems() {
-    if (state.filterMode !== "illegal") return state.items;
-    return state.items.filter((item) => {
-      const cat = String(item.ai_category || "").toLowerCase();
-      return cat !== "benign" && cat !== "legit";
-    });
+    if (state.filterMode === "judol") {
+      return state.items.filter((item) => String(item.ai_category || "").toLowerCase() === "judol");
+    }
+    if (state.filterMode === "illegal") {
+      return state.items.filter((item) => {
+        const cat = String(item.ai_category || "").toLowerCase();
+        return cat !== "benign" && cat !== "legit";
+      });
+    }
+    return state.items;
   }
 
   function currentItem() {
@@ -172,29 +575,213 @@
     return { res, data };
   }
 
+  /* Theme & Language */
+  function syncThemeIcon() {
+    const isLight = document.documentElement.dataset.theme === "light";
+    if (els.themeIconSun) els.themeIconSun.style.display = isLight ? "none" : "block";
+    if (els.themeIconMoon) els.themeIconMoon.style.display = isLight ? "block" : "none";
+  }
+
+  function applyLanguage(lang) {
+    state.lang = lang === "en" ? "en" : "id";
+    localStorage.setItem("ui_lang", state.lang);
+    document.documentElement.lang = state.lang;
+    document.title = t("pageTitle");
+
+    document.querySelectorAll("[data-i18n]").forEach((el) => {
+      el.textContent = t(el.dataset.i18n);
+    });
+    document.querySelectorAll("[data-i18n-placeholder]").forEach((el) => {
+      el.placeholder = t(el.dataset.i18nPlaceholder);
+    });
+    document.querySelectorAll("[data-i18n-title]").forEach((el) => {
+      el.title = t(el.dataset.i18nTitle);
+    });
+    document.querySelectorAll("#langToggle button[data-lang]").forEach((btn) => {
+      btn.classList.toggle("active", btn.dataset.lang === state.lang);
+    });
+
+    syncThemeIcon();
+    updateAutoUi();
+    renderDashboard(state.counts);
+    renderGallery(true);
+    renderBatches();
+  }
+
+  /* Dashboard Renderers (Donut Chart, Funnel, Recent Batches Table) */
+  function renderDonutChart(segments, total) {
+    if (!els.donutSvg || !els.donutLegend) return;
+    const r = 52;
+    const cx = 70;
+    const cy = 70;
+    const circ = 2 * Math.PI * r;
+
+    setText(els.donutCenterVal, fmtNum(total));
+    setText(els.chartTotalChip, fmtNum(total));
+
+    if (!total) {
+      els.donutSvg.innerHTML = `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="var(--track-bg)" stroke-width="18" />`;
+      els.donutLegend.innerHTML = "";
+      return;
+    }
+
+    let offset = 0;
+    const arcs = segments
+      .filter((s) => s.value > 0)
+      .map((s) => {
+        const len = (s.value / total) * circ;
+        const gap = segments.filter((x) => x.value > 0).length > 1 ? 2 : 0;
+        const dash = `${Math.max(1, len - gap)} ${circ}`;
+        const html = `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${s.color}" stroke-width="18" stroke-dasharray="${dash}" stroke-dashoffset="${-offset}" stroke-linecap="butt"><title>${escapeHtml(s.label)}: ${fmtNum(s.value)}</title></circle>`;
+        offset += len;
+        return html;
+      })
+      .join("");
+
+    els.donutSvg.innerHTML = `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="var(--track-bg)" stroke-width="18" />${arcs}`;
+    els.donutLegend.innerHTML = segments.map((s) => {
+      const pct = total ? Math.round((s.value / total) * 100) : 0;
+      return `
+        <li>
+          <span class="legend-left"><span class="legend-dot" style="background:${s.color}"></span><span>${escapeHtml(s.label)}</span></span>
+          <span class="legend-val tabular">${fmtNum(s.value)} <span style="color:var(--ink-3);font-weight:400;">(${pct}%)</span></span>
+        </li>`;
+    }).join("");
+  }
+
+  function renderFunnel(rows) {
+    if (!els.dashFunnel) return;
+    const maxVal = Math.max(1, ...rows.map((r) => r.value));
+    els.dashFunnel.innerHTML = rows.map((r) => {
+      const pct = Math.max(r.value > 0 ? 4 : 0, Math.round((r.value / maxVal) * 100));
+      return `
+        <div class="funnel-row">
+          <div class="funnel-meta">
+            <span>${escapeHtml(r.label)}</span>
+            <strong class="tabular">${fmtNum(r.value)}</strong>
+          </div>
+          <div class="funnel-track">
+            <div class="funnel-fill" style="width:${pct}%;background:${r.color};"></div>
+          </div>
+        </div>`;
+    }).join("");
+  }
+
+  function renderDashboard(counts = {}) {
+    const nNew = counts.new ?? 0;
+    const nQueue = counts.review_queue ?? state.items.length;
+    const nApp = counts.approved ?? 0;
+    const nExp = counts.exported ?? 0;
+    const nSub = counts.submitted ?? 0;
+    const nClm = counts.claimed_external ?? 0;
+    const nSkp = counts.skipped ?? 0;
+    const nDead = counts.dead_or_blocked ?? 0;
+    const total = counts.total ?? (nNew + nQueue + nApp + nExp + nSub + nClm + nSkp + nDead);
+
+    setText(els.dashTotal, fmtNum(total));
+    setText(els.dashQueue, fmtNum(nQueue));
+    setText(els.dashApproved, fmtNum(nApp));
+    setText(els.dashExported, fmtNum(nExp));
+    setText(els.dashSubmitted, fmtNum(nSub));
+
+    const pct = (v) => (total ? ((v / total) * 100).toFixed(1) : "0.0");
+    setText(els.dashQueueSub, t("pctOfTotal", { p: pct(nQueue) }));
+    setText(els.dashApprovedSub, t("pctOfTotal", { p: pct(nApp) }));
+    setText(els.dashExportedSub, t("pctOfTotal", { p: pct(nExp) }));
+    setText(els.dashSubmittedSub, t("pctOfTotal", { p: pct(nSub) }));
+
+    renderDonutChart([
+      { label: t("stReadyReview"), value: nQueue, color: "#8b7cff" },
+      { label: t("stReadyExport"), value: nApp, color: "#22c58b" },
+      { label: t("stNotSubmitted"), value: nExp, color: "#f5a623" },
+      { label: t("stSubmitted"), value: nSub, color: "#38bdf8" },
+      { label: t("stClaimed"), value: nClm, color: "#f45873" },
+      { label: t("stDropped"), value: nDead + nSkp, color: "#475569" },
+    ], total);
+
+    renderFunnel([
+      { label: t("stNew"), value: nNew, color: "#94a3b8" },
+      { label: t("stReadyReview"), value: nQueue, color: "#8b7cff" },
+      { label: t("stReadyExport"), value: nApp, color: "#22c58b" },
+      { label: t("stNotSubmitted"), value: nExp, color: "#f5a623" },
+      { label: t("stSubmitted"), value: nSub, color: "#38bdf8" },
+    ]);
+  }
+
+  function renderDashRecentBatches() {
+    if (!els.dashRecentBatches) return;
+    const recent = [...state.batches].sort((a, b) => Number(a.id) - Number(b.id));
+    if (!recent.length) {
+      els.dashRecentBatches.innerHTML = `<tr><td colspan="5" style="text-align:center;color:var(--ink-3);padding:26px;">${escapeHtml(t("emptyBatchAll"))}</td></tr>`;
+      return;
+    }
+    els.dashRecentBatches.innerHTML = recent.map((b) => {
+      const sc = b.status_counts || {};
+      const primarySt = (sc.exported || 0) > 0
+        ? "exported"
+        : (sc.claimed_external || 0) > 0
+          ? "claimed_external"
+          : "submitted";
+      return `
+        <tr>
+          <td>
+            <div class="act-cell-main">
+              <span class="act-icon" aria-hidden="true">
+                <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/></svg>
+              </span>
+              <div>
+                <div class="act-primary mono">Batch #${b.id}</div>
+                <div class="act-secondary">@${escapeHtml(b.reviewer)}</div>
+              </div>
+            </div>
+          </td>
+          <td class="tabular" style="color:var(--ink-2);">${escapeHtml(formatTime(b.created_at))}</td>
+          <td class="tabular mono">${escapeHtml(t("linkCount", { n: b.url_count }))}</td>
+          <td><span class="st-pill st-${escapeHtml(primarySt)}">${escapeHtml(friendlyStatus(primarySt))}</span></td>
+          <td style="text-align:right;">
+            <button type="button" class="btn btn-secondary btn-sm" data-dash-copy="${b.id}">${escapeHtml(t("copyShortBtn"))}</button>
+          </td>
+        </tr>`;
+    }).join("");
+  }
+
   /* Counters & Auto Pipeline */
   function renderCounts(counts = {}) {
-    els.cntNew.textContent = counts.new ?? 0;
-    els.cntNewInline.textContent = counts.new ?? 0;
-    els.cntVerifiedInline.textContent = counts.verified ?? 0;
-    els.cntQueue.textContent = counts.review_queue ?? state.items.length;
-    els.cntApproved.textContent = counts.approved ?? 0;
-    els.cntExported.textContent = counts.exported ?? 0;
-    els.cntSubmitted.textContent = counts.submitted ?? 0;
-    els.cntClaimed.textContent = counts.claimed_external ?? 0;
-    els.cntSkipped.textContent = counts.skipped ?? 0;
+    state.counts = counts;
+    const nNew = counts.new ?? 0;
+    const nVer = counts.verified ?? 0;
+    const nQueue = counts.review_queue ?? state.items.length;
+    const nApp = counts.approved ?? 0;
+    const nExp = counts.exported ?? 0;
+    const nSub = counts.submitted ?? 0;
+    const nClm = counts.claimed_external ?? 0;
+
+    setText(els.cntNewInline, nNew);
+    setText(els.cntVerifiedInline, nVer);
+    setText(els.cntQueue, nQueue);
+    setText(els.cntApprovedNav, nApp);
+    setText(els.cntApprovedInline, nApp);
+    setText(els.cntApprovedExport, nApp);
+    setText(els.cntExportedExport, nExp);
+    setText(els.cntSubmittedExport, nSub);
+    setText(els.cntClaimed, nClm);
+
+    renderDashboard(counts);
   }
 
   function updateAutoUi() {
     const active = state.autoLoop || state.autoRunning;
-    els.autoDot.classList.toggle("running", active);
+    if (els.autoDot) els.autoDot.classList.toggle("running", active);
+    if (els.autoDotNav) els.autoDotNav.classList.toggle("running", active);
+    if (els.dashAutoDot) els.dashAutoDot.classList.toggle("running", active);
+    if (els.dashAutoLabel) els.dashAutoLabel.textContent = active ? t("dashPipelineRunning") : t("dashPipelineReady");
     els.btnAutoOnce.disabled = state.autoRunning;
     if (state.autoLoop) {
-      els.btnAutoLoop.textContent = "Stop Otomatis";
-      els.btnAutoLoop.className = "btn-danger";
+      els.btnAutoLoop.textContent = t("stopAutoBtn");
+      els.btnAutoLoop.className = "btn btn-danger btn-md";
     } else {
-      els.btnAutoLoop.textContent = "Mulai Otomatis";
-      els.btnAutoLoop.className = "btn-approve";
+      els.btnAutoLoop.textContent = t("startAutoBtn");
+      els.btnAutoLoop.className = "btn btn-primary btn-md";
     }
   }
 
@@ -206,40 +793,40 @@
     updateAutoUi();
 
     try {
-      els.statusAuto.textContent = `#${cycle} · Mencari domain (${els.collectMode.value})...`;
+      els.statusAuto.textContent = `#${cycle} · ${t("btnCollect")} (${els.collectMode.value})...`;
       const { res: colRes, data: colData } = await postJson("/api/pipeline/collect", {
         mode: els.collectMode.value,
         limit: Number(els.collectLimit.value) || 10,
         duration: Number(els.collectDuration.value) || 15,
       });
       if (!colRes.ok) throw new Error(`Collect: ${colData.detail || colRes.status}`);
-      els.statusCollect.textContent = `+${colData.inserted_count} baru (${colData.found_count} ketemu)`;
+      els.statusCollect.textContent = `+${colData.inserted_count} (${colData.found_count})`;
 
-      els.statusAuto.textContent = `#${cycle} · Verifikasi & screenshot (+${colData.inserted_count} baru)...`;
+      els.statusAuto.textContent = `#${cycle} · ${t("btnVerify")} (+${colData.inserted_count})...`;
       const { res: verRes, data: verData } = await postJson("/api/pipeline/verify", {
         limit: Number(els.verifyLimit.value) || 5,
         concurrency: 3,
       });
       if (!verRes.ok) throw new Error(`Verify: ${verData.detail || verRes.status}`);
-      els.statusVerify.textContent = `${verData.verified} hidup · ${verData.dead_or_blocked} mati`;
+      els.statusVerify.textContent = `${verData.verified} OK · ${verData.dead_or_blocked} dead`;
 
       let aiSummary = "AI skip";
       if (els.autoIncludeAi.checked) {
-        els.statusAuto.textContent = `#${cycle} · AI Triage...`;
+        els.statusAuto.textContent = `#${cycle} · ${t("tool4Title")}...`;
         const { res: aiRes, data: aiData } = await postJson("/api/pipeline/triage/api", { limit: 10 });
         if (aiRes.ok) {
           aiSummary = `AI ${aiData.triaged_count}`;
         } else if (aiRes.status === 400) {
-          aiSummary = "AI key kosong";
+          aiSummary = "No API key";
           els.autoIncludeAi.checked = false;
         } else {
           aiSummary = `AI err ${aiRes.status}`;
         }
       }
 
-      let submitSummary = "Review dulu";
+      let submitSummary = t("modeReviewFirst");
       if (els.autoSubmitMode.value === "full_auto") {
-        els.statusAuto.textContent = `#${cycle} · Auto Submit ke portal target...`;
+        els.statusAuto.textContent = `#${cycle} · ${t("btnAutoSubmit")}...`;
         const { res: subRes, data: subData } = await postJson("/api/pipeline/auto-submit", {
           reviewer: getReviewer(),
           mode: "full_auto",
@@ -255,8 +842,8 @@
       }
 
       await Promise.all([loadQueue(), loadBatches()]);
-      els.statusAuto.textContent = `#${cycle} selesai · +${colData.inserted_count} URL · ${verData.verified} capture · ${aiSummary} · ${submitSummary}`;
-      showToast(`Auto #${cycle}: +${colData.inserted_count} URL, ${verData.verified} capture, ${submitSummary}.`);
+      els.statusAuto.textContent = `#${cycle} · +${colData.inserted_count} URL · ${verData.verified} OK · ${aiSummary} · ${submitSummary}`;
+      showToast(`#${cycle}: +${colData.inserted_count} URL, ${verData.verified} OK, ${submitSummary}.`);
     } catch (err) {
       els.statusAuto.textContent = `#${cycle} error: ${err.message}`;
       showToast(`Auto pipeline error: ${err.message}`);
@@ -276,7 +863,9 @@
         runAutoCycle();
         return;
       }
-      els.statusAuto.textContent = `Loop aktif · siklus berikutnya ${left}s`;
+      els.statusAuto.textContent = state.lang === "en"
+        ? `Auto loop active · next cycle in ${left}s`
+        : `Siklus otomatis aktif · berikutnya dalam ${left} detik`;
       left -= 1;
       state.autoTimer = setTimeout(tick, 1000);
     };
@@ -287,22 +876,22 @@
     if (state.autoLoop) {
       state.autoLoop = false;
       clearTimeout(state.autoTimer);
-      els.statusAuto.textContent = "Dihentikan";
-      showToast("Mode otomatis dihentikan.");
+      els.statusAuto.textContent = t("toastStopped");
+      showToast(t("toastStopped"));
       updateAutoUi();
     } else {
       state.autoLoop = true;
       updateAutoUi();
-      showToast("Mode otomatis dimulai.");
+      showToast(t("toastStarted"));
       runAutoCycle();
     }
   }
 
-  /* Manual Workbench Actions */
+  /* Manual Tool Actions */
   async function runCollect() {
     const btn = document.getElementById("btnCollect");
     btn.disabled = true;
-    els.statusCollect.textContent = "Memindai CT log...";
+    els.statusCollect.textContent = "...";
     try {
       const { res, data } = await postJson("/api/pipeline/collect", {
         mode: els.collectMode.value,
@@ -310,12 +899,12 @@
         duration: Number(els.collectDuration.value) || 15,
       });
       if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
-      els.statusCollect.textContent = `+${data.inserted_count} baru (${data.found_count} kandidat)`;
-      showToast(`CT Discovery: +${data.inserted_count} URL baru.`);
+      els.statusCollect.textContent = `+${data.inserted_count} / ${data.found_count}`;
+      showToast(`+${data.inserted_count} URL (${data.found_count})`);
       await loadQueue();
     } catch (err) {
       els.statusCollect.textContent = err.message;
-      showToast(`Collector gagal: ${err.message}`);
+      showToast(err.message);
     } finally {
       btn.disabled = false;
     }
@@ -323,13 +912,10 @@
 
   async function runIngest() {
     const text = els.ingestInput.value.trim();
-    if (!text) {
-      showToast("Tempel minimal 1 URL dulu.");
-      return;
-    }
+    if (!text) return;
     const btn = document.getElementById("btnIngest");
     btn.disabled = true;
-    els.statusIngest.textContent = "Menyimpan...";
+    els.statusIngest.textContent = "...";
     try {
       const { res, data } = await postJson("/api/pipeline/ingest", {
         urls_text: text,
@@ -337,12 +923,12 @@
       });
       if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
       els.ingestInput.value = "";
-      els.statusIngest.textContent = `+${data.inserted_count} baru (${data.skipped_or_dup} skip/dup)`;
-      showToast(`+${data.inserted_count} URL masuk antrean.`);
+      els.statusIngest.textContent = `+${data.inserted_count} (dup/skip: ${data.skipped_or_dup})`;
+      showToast(`+${data.inserted_count} URL`);
       await loadQueue();
     } catch (err) {
       els.statusIngest.textContent = err.message;
-      showToast(`Ingest gagal: ${err.message}`);
+      showToast(err.message);
     } finally {
       btn.disabled = false;
     }
@@ -351,19 +937,19 @@
   async function runVerifyQueue() {
     const btn = document.getElementById("btnVerify");
     btn.disabled = true;
-    els.statusVerify.textContent = "Capturing screenshot...";
+    els.statusVerify.textContent = "...";
     try {
       const { res, data } = await postJson("/api/pipeline/verify", {
         limit: Number(els.verifyLimit.value) || 5,
         concurrency: 3,
       });
       if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
-      els.statusVerify.textContent = `${data.verified} hidup · ${data.dead_or_blocked} mati`;
-      showToast(`Capture selesai: ${data.verified} siap direview.`);
+      els.statusVerify.textContent = `${data.verified} OK · ${data.dead_or_blocked} dead`;
+      showToast(`${data.verified} OK · ${data.dead_or_blocked} dead`);
       await loadQueue();
     } catch (err) {
       els.statusVerify.textContent = err.message;
-      showToast(`Verifikasi gagal: ${err.message}`);
+      showToast(err.message);
     } finally {
       btn.disabled = false;
     }
@@ -373,8 +959,7 @@
     const btn = document.getElementById("btnReverifyApproved");
     const limit = Math.max(1, Math.min(20, Number(els.verifyLimit.value) || 5));
     btn.disabled = true;
-    els.statusVerify.textContent = `Cek ulang ${limit} Approved terlama...`;
-    showToast(`Mengecek ulang ${limit} link Approved terlama...`);
+    els.statusVerify.textContent = "...";
     try {
       const { res, data } = await postJson("/api/pipeline/reverify-approved", {
         limit,
@@ -382,17 +967,12 @@
         timeout_ms: 9000,
       });
       if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
-      if (!data.processed) {
-        els.statusVerify.textContent = "Belum ada link Approved";
-        showToast("Belum ada link berstatus Approved untuk dicek ulang.");
-        return;
-      }
-      els.statusVerify.textContent = `${data.still_approved} masih hidup · ${data.dead_or_blocked} gugur`;
-      showToast(`Cek ulang Approved: ${data.still_approved} hidup, ${data.dead_or_blocked} mati/Trust+.`);
+      els.statusVerify.textContent = `${data.still_approved} OK · ${data.dead_or_blocked} dead`;
+      showToast(`${data.still_approved} OK · ${data.dead_or_blocked} dead`);
       await loadQueue();
     } catch (err) {
       els.statusVerify.textContent = err.message;
-      showToast(`Cek ulang gagal: ${err.message}`);
+      showToast(err.message);
     } finally {
       btn.disabled = false;
     }
@@ -401,16 +981,16 @@
   async function runTriageApi() {
     const btn = document.getElementById("btnTriageApi");
     btn.disabled = true;
-    els.statusTriage.textContent = "Memanggil AI API...";
+    els.statusTriage.textContent = "...";
     try {
       const { res, data } = await postJson("/api/pipeline/triage/api", { limit: 10 });
       if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
-      els.statusTriage.textContent = `${data.triaged_count} situs dinilai`;
-      showToast(`AI API: ${data.triaged_count} situs.`);
+      els.statusTriage.textContent = `AI: ${data.triaged_count}`;
+      showToast(`AI: ${data.triaged_count}`);
       await loadQueue();
     } catch (err) {
       els.statusTriage.textContent = err.message;
-      showToast(`AI API: ${err.message}`);
+      showToast(err.message);
     } finally {
       btn.disabled = false;
     }
@@ -424,63 +1004,84 @@
       });
       if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
       if (!data.prompts || !data.prompts.length) {
-        els.statusTriage.textContent = "Antrean verified kosong";
-        showToast("Belum ada situs verified.");
+        els.statusTriage.textContent = "0";
         return;
       }
       await copyText(data.prompts[0]);
-      els.statusTriage.textContent = `Prompt ${data.site_count} situs disalin`;
-      showToast(`Prompt ${data.site_count} situs tersalin ke clipboard.`);
+      els.statusTriage.textContent = `Prompt (${data.site_count})`;
+      showToast(t("toastCopiedClip"));
     } catch (err) {
-      showToast(`Export prompt gagal: ${err.message}`);
+      showToast(err.message);
     }
   }
 
   async function runTriageImport() {
     const raw = els.triageImportInput.value.trim();
-    if (!raw) {
-      showToast("Paste balasan JSON AI dulu.");
-      return;
-    }
+    if (!raw) return;
     const btn = document.getElementById("btnTriageImport");
     btn.disabled = true;
     try {
       const { res, data } = await postJson("/api/pipeline/triage/import", { raw_text: raw });
       if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
       els.triageImportInput.value = "";
-      els.statusTriage.textContent = `${data.imported_count} hasil AI masuk`;
-      showToast(`Imported ${data.imported_count} hasil AI.`);
+      els.statusTriage.textContent = `+${data.imported_count}`;
+      showToast(`+${data.imported_count}`);
       await loadQueue();
     } catch (err) {
       els.statusTriage.textContent = err.message;
-      showToast(`Import gagal: ${err.message}`);
+      showToast(err.message);
     } finally {
       btn.disabled = false;
     }
   }
 
-  /* Batch History & Status Updates */
+  /* Batch History & 4-Group Filtering */
+  function isBatchUnsubmitted(b) { return (b.status_counts?.exported || 0) > 0; }
+  function isBatchClaimed(b) { return (b.status_counts?.claimed_external || 0) > 0; }
+  function isBatchSubmittedOnly(b) {
+    return (b.status_counts?.submitted || 0) > 0 && !isBatchUnsubmitted(b) && !isBatchClaimed(b);
+  }
+
+  function filteredBatches() {
+    if (state.batchFilter === "unsubmitted") return state.batches.filter(isBatchUnsubmitted);
+    if (state.batchFilter === "submitted") return state.batches.filter(isBatchSubmittedOnly);
+    if (state.batchFilter === "claimed") return state.batches.filter(isBatchClaimed);
+    return state.batches;
+  }
+
   function renderBatches() {
-    els.batchTotalLabel.textContent = `${state.batches.length} batch`;
-    if (!state.batches.length) {
-      els.batchesList.innerHTML = `<div style="padding:20px;text-align:center;color:var(--ink-3);font-size:12px;">Belum ada riwayat batch export.</div>`;
+    renderDashRecentBatches();
+    setText(els.bfCntAll, state.batches.length);
+    setText(els.bfCntUnsubmitted, state.batches.filter(isBatchUnsubmitted).length);
+    setText(els.bfCntSubmitted, state.batches.filter(isBatchSubmittedOnly).length);
+    setText(els.bfCntClaimed, state.batches.filter(isBatchClaimed).length);
+
+    const list = filteredBatches();
+    els.batchTotalLabel.textContent = list.length === state.batches.length
+      ? t("batchCount", { n: state.batches.length })
+      : t("batchCountFiltered", { shown: list.length, total: state.batches.length });
+
+    if (!list.length) {
+      const emptyMsg = state.batches.length ? t("emptyBatchFilter") : t("emptyBatchAll");
+      els.batchesList.innerHTML = `<div style="padding:28px 16px;text-align:center;color:var(--ink-2);font-size:12.5px;">${escapeHtml(emptyMsg)}</div>`;
       return;
     }
 
-    els.batchesList.innerHTML = state.batches.map((b) => {
+    els.batchesList.innerHTML = list.map((b) => {
       const sc = b.status_counts || {};
       const badges = Object.entries(sc)
-        .map(([st, cnt]) => `<span class="st-pill st-${escapeHtml(st)}">${escapeHtml(st)} ${cnt}</span>`)
+        .map(([st, cnt]) => `<span class="st-pill st-${escapeHtml(st)}" title="DB: ${escapeHtml(st)}">${escapeHtml(friendlyStatus(st))} · ${cnt}</span>`)
         .join("");
+
       const itemRows = (b.items || []).map((u) => `
         <div class="batch-item-row">
           <div style="display:flex;align-items:center;gap:8px;min-width:0;">
             <span class="url-text">${escapeHtml(u.normalized_url)}</span>
-            <span class="st-pill st-${escapeHtml(u.status)}">${escapeHtml(u.status)}</span>
+            <span class="st-pill st-${escapeHtml(u.status)}" title="DB: ${escapeHtml(u.status)}">${escapeHtml(friendlyStatus(u.status))}</span>
           </div>
           <div style="display:flex;gap:4px;">
-            <button type="button" class="btn-ghost" data-url-id="${u.id}" data-url-status="submitted">Submitted</button>
-            <button type="button" class="btn-ghost" data-url-id="${u.id}" data-url-status="claimed_external">Claimed</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-url-id="${u.id}" data-url-status="submitted">${escapeHtml(t("submittedShortBtn"))}</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-url-id="${u.id}" data-url-status="claimed_external">${escapeHtml(t("claimedShortBtn"))}</button>
           </div>
         </div>
       `).join("");
@@ -491,20 +1092,20 @@
             <div class="batch-meta">
               <strong class="mono">#${b.id}</strong>
               <span style="color:var(--ink-2);">@${escapeHtml(b.reviewer)}</span>
-              <span class="tabular" style="color:var(--ink-3);">${b.url_count} link</span>
-              <span class="tabular" style="color:var(--ink-3);font-size:11.5px;">${escapeHtml(formatTime(b.created_at))}</span>
+              <span class="tabular" style="color:var(--ink-3);">${escapeHtml(t("linkCount", { n: b.url_count }))}</span>
+              <span class="tabular" style="color:var(--ink-3);">${escapeHtml(formatTime(b.created_at))}</span>
               ${badges}
             </div>
             <div class="batch-actions">
-              <button type="button" class="btn-outline" data-batch-copy="${b.id}">Copy</button>
-              <button type="button" class="btn-outline" data-batch-autosubmit="${b.id}" title="Kirim batch ini ke portal target via Playwright">Auto Submit</button>
-              <button type="button" class="btn-approve" data-batch-status="submitted" data-batch-id="${b.id}">Tandai Submitted</button>
-              <button type="button" class="btn-warn" data-batch-status="claimed_external" data-batch-id="${b.id}">Claimed External</button>
+              <button type="button" class="btn btn-secondary btn-sm" data-batch-copy="${b.id}">${escapeHtml(t("copyShortBtn"))}</button>
+              <button type="button" class="btn btn-secondary btn-sm" data-batch-autosubmit="${b.id}">${escapeHtml(t("autoSubmitShortBtn"))}</button>
+              <button type="button" class="btn btn-success btn-sm" data-batch-status="submitted" data-batch-id="${b.id}">${escapeHtml(t("markSubmittedBtn"))}</button>
+              <button type="button" class="btn btn-danger btn-sm" data-batch-status="claimed_external" data-batch-id="${b.id}">${escapeHtml(t("markClaimedBtn"))}</button>
             </div>
           </div>
           <details>
-            <summary class="details-summary">Lihat ${(b.items || []).length} link</summary>
-            <div class="batch-items">${itemRows || '<span style="color:var(--ink-3);font-size:11.5px;">(Kosong)</span>'}</div>
+            <summary class="details-summary">${escapeHtml(t("viewLinks", { n: (b.items || []).length }))}</summary>
+            <div class="batch-items">${itemRows || '<span style="color:var(--ink-3);font-size:12px;">-</span>'}</div>
           </details>
         </div>
       `;
@@ -519,7 +1120,7 @@
       state.batches = data.batches || [];
       renderBatches();
     } catch (err) {
-      showToast(`Gagal memuat riwayat batch: ${err.message}`);
+      showToast(err.message);
     }
   }
 
@@ -530,10 +1131,10 @@
         reviewer: getReviewer(),
       });
       if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
-      showToast(`Batch #${batchId} (${data.updated_count} link) -> ${status}.`);
+      showToast(`#${batchId} (${data.updated_count}) → ${friendlyStatus(status)}`);
       await Promise.all([loadQueue(), loadBatches()]);
     } catch (err) {
-      showToast(`Gagal update batch: ${err.message}`);
+      showToast(err.message);
     }
   }
 
@@ -544,10 +1145,10 @@
         reviewer: getReviewer(),
       });
       if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
-      showToast(`URL #${urlId} -> ${status}.`);
+      showToast(`#${urlId} → ${friendlyStatus(status)}`);
       await Promise.all([loadQueue(), loadBatches()]);
     } catch (err) {
-      showToast(`Gagal update URL: ${err.message}`);
+      showToast(err.message);
     }
   }
 
@@ -555,15 +1156,12 @@
   function syncFilterUi() {
     if (els.btnFilterAll) els.btnFilterAll.classList.toggle("active", state.filterMode === "all");
     if (els.btnFilterIllegal) els.btnFilterIllegal.classList.toggle("active", state.filterMode === "illegal");
+    if (els.btnFilterJudol) els.btnFilterJudol.classList.toggle("active", state.filterMode === "judol");
     if (els.filterSummary) {
       const shown = visibleItems().length;
-      const hidden = Math.max(0, state.items.length - shown);
-      els.filterSummary.textContent = hidden > 0 ? `${shown} tampil · ${hidden} benign disembunyikan` : "";
+      const totalQ = Number(els.cntQueue?.textContent) || shown;
+      els.filterSummary.textContent = `${shown}/${totalQ}`;
     }
-  }
-
-  function bumpCount(el, delta) {
-    el.textContent = String(Math.max(0, (Number(el.textContent) || 0) + delta));
   }
 
   function skeletonCards(n) {
@@ -585,7 +1183,7 @@
     const confPct = item.ai_confidence != null ? Math.round(Number(item.ai_confidence) * 100) : 0;
     const shot = item.screenshot_url
       ? `<img src="${escapeHtml(item.screenshot_url)}" alt="${escapeHtml(item.normalized_url)}" loading="lazy" decoding="async" />`
-      : `<span class="no-shot">Tanpa screenshot</span>`;
+      : `<span class="no-shot">${escapeHtml(t("noShot"))}</span>`;
     const lockBadge = item.locked_by
       ? `<span class="tag lock-tag">@${escapeHtml(item.locked_by)}</span>`
       : "";
@@ -599,14 +1197,14 @@
           </div>
         </div>
         <div class="card-body">
-          <div class="url-text">${escapeHtml(item.normalized_url)}</div>
-          <div class="title-text">${escapeHtml(item.page_title || "Tanpa judul")}</div>
+          <div class="url-text" title="${escapeHtml(item.normalized_url)}">${escapeHtml(item.normalized_url)}</div>
+          <div class="title-text" title="${escapeHtml(item.page_title || t("noTitle"))}">${escapeHtml(item.page_title || t("noTitle"))}</div>
           <div class="conf-track"><div class="conf-fill" style="width:${Math.min(100, Math.max(0, confPct))}%"></div></div>
-          <div class="ai-note">${escapeHtml(item.ai_note || "Belum ada catatan AI")}</div>
+          <div class="ai-note">${escapeHtml(item.ai_note || t("noAiNote"))}</div>
           <div class="card-actions">
-            <button type="button" data-act="approve" data-idx="${idx}"><span class="kbd">A</span>OK</button>
-            <button type="button" data-act="approve_note" data-idx="${idx}"><span class="kbd">N</span>Note</button>
-            <button type="button" data-act="skip" data-idx="${idx}"><span class="kbd">X</span>Skip</button>
+            <button type="button" data-act="approve" data-idx="${idx}"><span class="kbd">A</span>${escapeHtml(t("scApprove"))}</button>
+            <button type="button" data-act="approve_note" data-idx="${idx}"><span class="kbd">N</span>${escapeHtml(t("scNote"))}</button>
+            <button type="button" data-act="skip" data-idx="${idx}"><span class="kbd">X</span>${escapeHtml(t("scSkip"))}</button>
           </div>
         </div>
       </article>`;
@@ -622,9 +1220,9 @@
     }
     if (!list.length) {
       const msg = state.items.length
-        ? `Semua ${state.items.length} situs saat ini berkategori benign. Klik <strong>Semua</strong> untuk menampilkannya.`
-        : `Antrean review kosong. Jalankan <strong>Auto Pipeline</strong> atau <strong>Browser Capture</strong> di atas.`;
-      els.gallery.innerHTML = `<div class="empty-state">${msg}</div>`;
+        ? t("emptyQueueIllegal", { n: state.items.length })
+        : t("emptyQueueAll");
+      els.gallery.innerHTML = `<div class="empty-state">${escapeHtml(msg)}</div>`;
       if (withInspector) renderInspector();
       return;
     }
@@ -669,18 +1267,17 @@
       els.inspImg.removeAttribute("src");
       els.inspImg.style.display = "none";
     }
-    els.inspIdStatus.textContent = `#${item.id} · ${item.status} · HTTP ${item.http_status ?? "—"}`;
+    els.inspIdStatus.textContent = `#${item.id} · ${friendlyStatus(item.status)} · HTTP ${item.http_status ?? "—"}`;
     els.inspUrl.textContent = item.normalized_url || "—";
     els.inspFinalUrl.textContent = item.final_normalized_url || item.normalized_url || "—";
     els.inspTitle.textContent = item.page_title || "—";
     els.inspAi.innerHTML = `<span class="tag ${categoryClass(item.ai_category)}"><span class="tag-dot"></span>${escapeHtml(item.ai_category || "unsure")} ${formatConfidence(item.ai_confidence)}</span>`;
-    els.inspLock.textContent = item.locked_by ? `@${item.locked_by}` : "Terbuka";
+    els.inspLock.textContent = item.locked_by ? `@${item.locked_by}` : t("lockOpen");
     els.noteInput.value = (item.ai_note || "").slice(0, 140);
     updateNoteCounter();
-    els.inspSnippet.textContent = item.clean_text || "(Tidak ada teks terekstrak)";
+    els.inspSnippet.textContent = item.clean_text || t("noSnippet");
   }
 
-  /* --- Image preloading: screenshot 2-3 item berikutnya diunduh di latar belakang --- */
   function preloadAhead() {
     const list = visibleItems();
     for (let i = 0; i <= PRELOAD_AHEAD; i++) {
@@ -695,7 +1292,6 @@
     }
   }
 
-  /* --- Lock: non-blocking & di-debounce, tidak me-render ulang UI --- */
   function scheduleLock(itemId) {
     clearTimeout(state.lockTimer);
     state.lockTimer = setTimeout(() => lockItem(itemId), 150);
@@ -707,12 +1303,7 @@
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ reviewer: getReviewer(), url_id: itemId }),
     }).then(async (res) => {
-      if (res.status === 409) {
-        const cur = currentItem();
-        if (cur && cur.id === itemId) showToast(`#${itemId} sedang dikunci reviewer lain.`);
-        return;
-      }
-      if (!res.ok) return;
+      if (res.status === 409 || !res.ok) return;
       const data = await res.json();
       const target = state.items.find((i) => i.id === itemId);
       if (target && data.locked) {
@@ -740,16 +1331,14 @@
     if (shouldLock && cur) scheduleLock(cur.id);
   }
 
-  /* --- Progressive fetch: tarikan awal kecil, refill otomatis saat sisa menipis --- */
   async function loadQueue() {
     const epoch = ++state.epoch;
     state.loading = state.items.length === 0;
     if (state.loading) renderGallery();
     try {
-      const res = await fetch(`/api/review/queue?limit=${PAGE_SIZE}`);
-      if (res.status === 404 || res.status === 405) {
-        throw new Error("Backend FastAPI belum aktif. Jalankan `docker compose up dashboard` lalu buka http://127.0.0.1:8000 (jangan pakai Live Server).");
-      }
+      const res = await fetch(
+        `/api/review/queue?limit=${PAGE_SIZE}&reviewer=${encodeURIComponent(getReviewer())}`
+      );
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
       if (epoch !== state.epoch) return;
@@ -763,14 +1352,14 @@
       renderGallery();
       if (list.length) {
         preloadAhead();
-        scheduleLock(list[0].id);
+        if (state.activeTab === "review") scheduleLock(list[0].id);
       }
       maybeRefill();
     } catch (err) {
       if (epoch !== state.epoch) return;
       state.loading = false;
       renderGallery();
-      showToast(`Gagal memuat antrean: ${err.message}`);
+      showToast(err.message);
     }
   }
 
@@ -785,7 +1374,7 @@
     if (!prevVisibleCount) renderGallery(false);
     try {
       const res = await fetch(
-        `/api/review/queue?limit=${PAGE_SIZE}&counts=false&exclude=${encodeURIComponent(exclude)}`
+        `/api/review/queue?limit=${PAGE_SIZE}&counts=false&reviewer=${encodeURIComponent(getReviewer())}&exclude=${encodeURIComponent(exclude)}`
       );
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
@@ -802,7 +1391,7 @@
         if (prevVisibleCount === 0) {
           state.selectedIndex = listAfter.length ? 0 : -1;
           renderGallery();
-          if (listAfter.length) scheduleLock(listAfter[0].id);
+          if (listAfter.length && state.activeTab === "review") scheduleLock(listAfter[0].id);
         } else if (state.filterMode === "all") {
           const me = getReviewer();
           els.gallery.insertAdjacentHTML(
@@ -819,14 +1408,12 @@
       }
     } catch (err) {
       state.fetching = false;
-      console.warn("Refill gagal:", err);
       if (!visibleItems().length) renderGallery();
     } finally {
       state.fetching = false;
     }
   }
 
-  /* --- Optimistic UI: pindah item seketika, API jalan di latar belakang --- */
   function submitDecision(action, customNote = null) {
     const item = currentItem();
     if (!item || state.pending.has(item.id)) return;
@@ -837,12 +1424,17 @@
     const visIdx = state.selectedIndex;
     const masterIdx = state.items.findIndex((r) => r.id === item.id);
     if (masterIdx === -1) return;
-    const countEl = action === "skip" ? els.cntSkipped : els.cntApproved;
-    const label = action === "skip" ? "Skipped" : (action === "approve_note" ? "Approved + Note" : "Approved");
+
+    const isSkip = action === "skip";
+    const label = isSkip ? t("stSkipped") : t("stReadyExport");
     state.pending.set(item.id, item);
     state.items.splice(masterIdx, 1);
     bumpCount(els.cntQueue, -1);
-    bumpCount(countEl, 1);
+    if (!isSkip) {
+      bumpCount(els.cntApprovedNav, 1);
+      bumpCount(els.cntApprovedInline, 1);
+      bumpCount(els.cntApprovedExport, 1);
+    }
     showToast(`${label}: ${item.normalized_url}`);
     els.noteInput.blur();
     const nextList = visibleItems();
@@ -854,6 +1446,7 @@
       scheduleLock(next.id);
     }
     maybeRefill();
+
     fetch(`/api/review/${item.id}/decide`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -866,16 +1459,19 @@
       state.pending.delete(item.id);
     }).catch((err) => {
       state.pending.delete(item.id);
-      // Rollback: kembalikan item ke posisi semula & koreksi counter.
       const at = Math.min(masterIdx, state.items.length);
       state.items.splice(at, 0, item);
       bumpCount(els.cntQueue, 1);
-      bumpCount(countEl, -1);
+      if (!isSkip) {
+        bumpCount(els.cntApprovedNav, -1);
+        bumpCount(els.cntApprovedInline, -1);
+        bumpCount(els.cntApprovedExport, -1);
+      }
       const restoredIdx = visibleItems().findIndex((r) => r.id === item.id);
       if (restoredIdx !== -1) state.selectedIndex = restoredIdx;
       renderGallery();
       preloadAhead();
-      showToast(`Gagal menyimpan ${item.normalized_url}: ${err.message}. Item dikembalikan ke antrean.`);
+      showToast(err.message);
     });
   }
 
@@ -888,29 +1484,24 @@
       });
       if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
       if (!data.count) {
-        showToast("Belum ada link berstatus approved untuk di-export.");
+        showToast(t("toastNoApproved"));
         return;
       }
       state.lastExportBatchId = data.batch_id;
-      els.exportTitle.textContent = `Batch #${data.batch_id} · ${data.count} link (@${data.reviewer})`;
+      els.exportTitle.textContent = `Batch #${data.batch_id} · ${t("linkCount", { n: data.count })} (@${data.reviewer})`;
       els.exportTextarea.value = data.text;
       els.exportModal.classList.add("open");
-      const copied = await copyText(data.text);
-      showToast(
-        copied
-          ? `Batch #${data.batch_id} (${data.count} link) disalin ke clipboard.`
-          : `Batch #${data.batch_id} siap disalin.`
-      );
+      await copyText(data.text);
+      showToast(t("toastCopiedBatch", { id: data.batch_id, n: data.count }));
       await Promise.all([loadQueue(), loadBatches()]);
     } catch (err) {
-      showToast(`Export gagal: ${err.message}`);
+      showToast(err.message);
     }
   }
 
   async function runAutoSubmitNow() {
     const mode = els.autoSubmitMode.value;
     els.btnAutoSubmitNow.disabled = true;
-    els.statusAuto.textContent = `Auto Submit (${mode}) ke portal target...`;
     try {
       const { res, data } = await postJson("/api/pipeline/auto-submit", {
         reviewer: getReviewer(),
@@ -919,47 +1510,95 @@
       });
       if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
       if (!data.count) {
-        const msg = mode === "review_first"
-          ? "Belum ada link Approved (approve dulu dengan A/N, atau pilih mode Auto Submit AI)."
-          : "Belum ada link AI ilegal siap auto-submit.";
-        els.statusAuto.textContent = msg;
-        showToast(msg);
+        showToast(t("toastNoApproved"));
         return;
       }
       const sub = data.submit || {};
-      if (sub.ok) {
-        const dupCount = (sub.duplicate_links || []).length;
-        els.statusAuto.textContent = `Batch #${data.batch_id} terkirim (${data.count} link, ${dupCount} dup).`;
-        showToast(`Batch #${data.batch_id} berhasil di-submit ke portal target!`);
-      } else {
-        els.statusAuto.textContent = `Batch #${data.batch_id} tertahan: ${sub.detail || "gagal"} (tersimpan di Riwayat Batch).`;
-        showToast(`Auto Submit tertahan: ${sub.detail || "cek Riwayat Batch"}.`);
-      }
+      showToast(sub.ok
+        ? `Batch #${data.batch_id} → ${t("stSubmitted")}`
+        : `Batch #${data.batch_id}: ${sub.detail || "failed"}`);
       await Promise.all([loadQueue(), loadBatches()]);
     } catch (err) {
-      els.statusAuto.textContent = `Auto Submit error: ${err.message}`;
-      showToast(`Auto Submit gagal: ${err.message}`);
+      showToast(err.message);
     } finally {
       els.btnAutoSubmitNow.disabled = false;
     }
   }
 
   async function autoSubmitBatchById(batchId) {
-    showToast(`Mengirim Batch #${batchId} ke portal target...`);
     try {
       const { res, data } = await postJson(`/api/batches/${batchId}/auto-submit`, {
         reviewer: getReviewer(),
       });
       if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
       const sub = data.submit || {};
-      showToast(sub.ok ? `Batch #${batchId} terkirim ke portal target!` : `Batch #${batchId}: ${sub.detail || "gagal"}`);
+      showToast(sub.ok
+        ? `Batch #${batchId} → ${t("stSubmitted")}`
+        : `Batch #${batchId}: ${sub.detail || "failed"}`);
       await Promise.all([loadQueue(), loadBatches()]);
     } catch (err) {
-      showToast(`Auto Submit Batch #${batchId} gagal: ${err.message}`);
+      showToast(err.message);
     }
   }
 
-  /* Event Delegation & Keyboard Shortcuts */
+  /* Navigation */
+  function setActiveTab(tab) {
+    const valid = ["dashboard", "collect", "review", "export"].includes(tab) ? tab : "dashboard";
+    state.activeTab = valid;
+    localStorage.setItem("active_tab", valid);
+    document.querySelectorAll(".nav-pill[data-tab]").forEach((btn) => {
+      const isAct = btn.dataset.tab === valid;
+      btn.classList.toggle("active", isAct);
+      btn.setAttribute("aria-selected", String(isAct));
+    });
+    document.querySelectorAll(".tab-panel[data-panel]").forEach((panel) => {
+      const isAct = panel.dataset.panel === valid;
+      panel.hidden = !isAct;
+      panel.classList.toggle("active", isAct);
+    });
+    if (valid === "review") {
+      const cur = currentItem();
+      if (cur) scheduleLock(cur.id);
+    }
+  }
+
+  document.querySelectorAll(".nav-pill[data-tab]").forEach((btn) => {
+    btn.addEventListener("click", () => setActiveTab(btn.dataset.tab));
+  });
+  document.querySelectorAll("[data-jump-tab]").forEach((el) => {
+    el.addEventListener("click", () => setActiveTab(el.dataset.jumpTab));
+  });
+  const brandHome = document.getElementById("brandHome");
+  if (brandHome) brandHome.addEventListener("click", (ev) => { ev.preventDefault(); setActiveTab("dashboard"); });
+  const btnDashStartReview = document.getElementById("btnDashStartReview");
+  if (btnDashStartReview) btnDashStartReview.addEventListener("click", () => setActiveTab("review"));
+  const btnDashExport20 = document.getElementById("btnDashExport20");
+  if (btnDashExport20) btnDashExport20.addEventListener("click", exportNext20);
+  const btnDashGoCollect = document.getElementById("btnDashGoCollect");
+  if (btnDashGoCollect) btnDashGoCollect.addEventListener("click", () => setActiveTab("collect"));
+  const btnDashSeeAllBatches = document.getElementById("btnDashSeeAllBatches");
+  if (btnDashSeeAllBatches) btnDashSeeAllBatches.addEventListener("click", () => setActiveTab("export"));
+  const btnDashRunOnce = document.getElementById("btnDashRunOnce");
+  if (btnDashRunOnce) btnDashRunOnce.addEventListener("click", runAutoCycle);
+  const btnDashReverify = document.getElementById("btnDashReverify");
+  if (btnDashReverify) btnDashReverify.addEventListener("click", runReverifyApproved);
+  const btnGoExport = document.getElementById("btnGoExport");
+  if (btnGoExport) btnGoExport.addEventListener("click", () => setActiveTab("export"));
+
+  if (els.dashRecentBatches) {
+    els.dashRecentBatches.addEventListener("click", async (ev) => {
+      const copyBtn = ev.target.closest("button[data-dash-copy]");
+      if (!copyBtn) return;
+      const bid = Number(copyBtn.dataset.dashCopy);
+      const batch = state.batches.find((b) => Number(b.id) === bid);
+      if (batch && batch.text) {
+        await copyText(batch.text);
+        showToast(t("toastCopiedBatch", { id: bid, n: batch.links.length }));
+      }
+    });
+  }
+
+  /* Event Delegation & Controls */
   els.batchesList.addEventListener("click", async (ev) => {
     const copyBtn = ev.target.closest("button[data-batch-copy]");
     if (copyBtn) {
@@ -967,7 +1606,7 @@
       const batch = state.batches.find((b) => Number(b.id) === bid);
       if (batch && batch.text) {
         await copyText(batch.text);
-        showToast(`Batch #${bid} (${batch.links.length} link) disalin.`);
+        showToast(t("toastCopiedBatch", { id: bid, n: batch.links.length }));
       }
       return;
     }
@@ -1006,25 +1645,37 @@
     if (card) await selectIndex(Number(card.dataset.idx), true);
   });
 
-  const btnTheme = document.getElementById("btnTheme");
-  function syncThemeButton() {
-    const isLight = document.documentElement.dataset.theme === "light";
-    btnTheme.textContent = isLight ? "Dark" : "Light";
-  }
-  syncThemeButton();
-  btnTheme.addEventListener("click", () => {
+  document.querySelectorAll("#langToggle button[data-lang]").forEach((btn) => {
+    btn.addEventListener("click", () => applyLanguage(btn.dataset.lang));
+  });
+
+  els.btnTheme.addEventListener("click", () => {
     const next = document.documentElement.dataset.theme === "light" ? "dark" : "light";
     document.documentElement.dataset.theme = next;
     localStorage.setItem("theme", next);
-    syncThemeButton();
+    syncThemeIcon();
   });
 
-  const btnToggleWorkbench = document.getElementById("btnToggleWorkbench");
-  btnToggleWorkbench.addEventListener("click", () => {
-    const collapsed = els.workbench.classList.toggle("collapsed");
-    btnToggleWorkbench.setAttribute("aria-expanded", String(!collapsed));
-    btnToggleWorkbench.textContent = collapsed ? "Alat Manual +" : "Tutup Alat -";
+  document.querySelectorAll("button[data-batch-filter]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.batchFilter = btn.dataset.batchFilter || "all";
+      document.querySelectorAll("button[data-batch-filter]").forEach((b) => {
+        b.classList.toggle("active", b === btn);
+      });
+      renderBatches();
+    });
   });
+
+  const btnHelp = document.getElementById("btnHelp");
+  const btnCloseHelp = document.getElementById("btnCloseHelp");
+  if (btnHelp && els.helpModal) btnHelp.addEventListener("click", () => els.helpModal.classList.add("open"));
+  if (btnCloseHelp && els.helpModal) btnCloseHelp.addEventListener("click", () => els.helpModal.classList.remove("open"));
+  if (els.helpModal) {
+    els.helpModal.addEventListener("click", (ev) => {
+      if (ev.target === els.helpModal) els.helpModal.classList.remove("open");
+    });
+  }
+
   els.btnAutoOnce.addEventListener("click", runAutoCycle);
   els.btnAutoLoop.addEventListener("click", toggleAutoLoop);
   els.btnAutoSubmitNow.addEventListener("click", runAutoSubmitNow);
@@ -1035,8 +1686,9 @@
   document.getElementById("btnTriageApi").addEventListener("click", runTriageApi);
   document.getElementById("btnTriageExport").addEventListener("click", runTriageExportPrompts);
   document.getElementById("btnTriageImport").addEventListener("click", runTriageImport);
+
   function setFilterMode(mode) {
-    state.filterMode = mode === "illegal" ? "illegal" : "all";
+    state.filterMode = (mode === "illegal" || mode === "judol") ? mode : "all";
     localStorage.setItem("gallery_filter", state.filterMode);
     const list = visibleItems();
     state.selectedIndex = list.length ? 0 : -1;
@@ -1049,6 +1701,7 @@
   }
   if (els.btnFilterAll) els.btnFilterAll.addEventListener("click", () => setFilterMode("all"));
   if (els.btnFilterIllegal) els.btnFilterIllegal.addEventListener("click", () => setFilterMode("illegal"));
+  if (els.btnFilterJudol) els.btnFilterJudol.addEventListener("click", () => setFilterMode("judol"));
 
   document.getElementById("btnRefresh").addEventListener("click", () => Promise.all([loadQueue(), loadBatches()]));
   document.getElementById("btnRefreshBatches").addEventListener("click", loadBatches);
@@ -1059,7 +1712,7 @@
   document.getElementById("btnCloseExport").addEventListener("click", () => els.exportModal.classList.remove("open"));
   document.getElementById("btnCopyExport").addEventListener("click", async () => {
     await copyText(els.exportTextarea.value);
-    showToast("Link batch disalin ke clipboard.");
+    showToast(t("toastCopiedClip"));
   });
   document.getElementById("btnModalSubmitted").addEventListener("click", async () => {
     if (state.lastExportBatchId) {
@@ -1074,13 +1727,29 @@
     }
   });
 
-  els.inspImg.addEventListener("click", () => {
+  function openZoom() {
     if (!els.inspImg.src) return;
     els.zoomImg.src = els.inspImg.src;
     els.zoomModal.classList.add("open");
-  });
+  }
+  els.inspImg.addEventListener("click", openZoom);
+  const btnInspZoom = document.getElementById("btnInspZoom");
+  if (btnInspZoom) btnInspZoom.addEventListener("click", openZoom);
+  const btnInspCopyUrl = document.getElementById("btnInspCopyUrl");
+  if (btnInspCopyUrl) {
+    btnInspCopyUrl.addEventListener("click", async () => {
+      const item = currentItem();
+      if (!item) return;
+      const target = item.final_normalized_url || item.normalized_url || "";
+      if (target) {
+        await copyText(target);
+        showToast(`${t("copyShortBtn")}: ${target}`);
+      }
+    });
+  }
   els.zoomModal.addEventListener("click", () => els.zoomModal.classList.remove("open"));
 
+  /* Keyboard Shortcuts (Active Only in Review Tab) */
   document.addEventListener("keydown", async (ev) => {
     const tag = (ev.target && ev.target.tagName) ? ev.target.tagName.toLowerCase() : "";
     const isTyping = tag === "input" || tag === "textarea" || tag === "select";
@@ -1088,6 +1757,7 @@
     if (ev.key === "Escape") {
       els.exportModal.classList.remove("open");
       els.zoomModal.classList.remove("open");
+      if (els.helpModal) els.helpModal.classList.remove("open");
       if (isTyping) ev.target.blur();
       return;
     }
@@ -1098,7 +1768,10 @@
       return;
     }
 
-    if (isTyping || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+    const modalOpen = els.exportModal.classList.contains("open")
+      || els.zoomModal.classList.contains("open")
+      || (els.helpModal && els.helpModal.classList.contains("open"));
+    if (state.activeTab !== "review" || modalOpen || isTyping || ev.ctrlKey || ev.metaKey || ev.altKey) return;
 
     const key = ev.key.toLowerCase();
     if (key === "a") {
@@ -1109,7 +1782,7 @@
       if (currentItem()) {
         els.noteInput.focus();
         els.noteInput.select();
-        showToast("Edit catatan (maks 140 char), lalu Enter untuk Approve.");
+        showToast(t("toastNotePrompt"));
       }
     } else if (key === "x") {
       ev.preventDefault();
@@ -1123,6 +1796,8 @@
     }
   });
 
+  setActiveTab(state.activeTab);
+  applyLanguage(state.lang);
   loadQueue();
   loadBatches();
 })();

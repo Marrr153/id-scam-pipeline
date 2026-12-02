@@ -15,11 +15,18 @@ from typing import Any, Literal, Optional
 
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.middleware.gzip import GZipMiddleware
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel, Field
 
+from src.auth import (
+    SESSION_COOKIE_NAME,
+    SESSION_TTL_SECONDS,
+    create_session_token,
+    verify_password,
+    verify_session_token,
+)
 from src.db import SupabaseDB, load_dotenv
 from src.normalizer import MAX_BATCH_ITEMS
 
@@ -31,6 +38,11 @@ STATIC_DIR = PROJECT_ROOT / "static"
 REVIEWABLE_STATUSES = ("ai_scored", "triaged", "verified")
 ILLEGAL_AI_CATEGORIES = frozenset({"judol", "pinjol", "phishing", "scam"})
 MAX_NOTE_CHARS = 140
+
+
+class LoginRequest(BaseModel):
+    username: str = Field(..., min_length=1, max_length=64)
+    password: str = Field(..., min_length=1, max_length=256)
 
 
 class ExportNextRequest(BaseModel):
@@ -200,8 +212,10 @@ def create_app(
     collector_fn: Optional[Any] = None,
     ai_client: Optional[Any] = None,
     submitter_fn: Optional[Any] = None,
+    auth_enabled: Optional[bool] = None,
 ) -> FastAPI:
     state: dict[str, Any] = {"db": db, "owns_db": db is None}
+    enforce_auth = (db is None) if auth_enabled is None else bool(auth_enabled)
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
@@ -221,9 +235,34 @@ def create_app(
         app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
     templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
 
+    def _session_user(request: Request) -> Optional[str]:
+        return verify_session_token(request.cookies.get(SESSION_COOKIE_NAME))
+
+    def _effective_reviewer(request: Request, fallback: Optional[str] = None) -> str:
+        session_user = getattr(request.state, "username", None)
+        if session_user:
+            return str(session_user)
+        return _resolve_reviewer(fallback)
+
     @app.middleware("http")
-    async def add_security_headers(request: Request, call_next: Any) -> Any:
-        response = await call_next(request)
+    async def auth_and_security_headers(request: Request, call_next: Any) -> Any:
+        load_dotenv()
+        path = request.url.path
+        username = _session_user(request)
+        request.state.username = username
+
+        is_public = (
+            path in ("/login", "/health", "/api/auth/login", "/api/auth/logout", "/api/auth/me")
+            or path.startswith("/static/")
+        )
+        if enforce_auth and not is_public and not username:
+            if path.startswith("/api/"):
+                response: Any = JSONResponse({"detail": "Silakan login terlebih dahulu."}, status_code=401)
+            else:
+                response = RedirectResponse(url="/login", status_code=303)
+        else:
+            response = await call_next(request)
+
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
         response.headers.setdefault("X-Frame-Options", "DENY")
         response.headers.setdefault("Referrer-Policy", "no-referrer")
@@ -234,10 +273,54 @@ def create_app(
             state["db"] = SupabaseDB.from_env()
         return state["db"]
 
+    @app.get("/login", response_class=HTMLResponse)
+    def login_page(request: Request) -> Any:
+        if getattr(request.state, "username", None):
+            return RedirectResponse(url="/", status_code=303)
+        return templates.TemplateResponse(
+            request=request,
+            name="login.html",
+            context={"asset_version": _compute_asset_version()},
+        )
+
+    @app.post("/api/auth/login")
+    def auth_login(payload: LoginRequest) -> JSONResponse:
+        user = get_db().get_user_by_username(payload.username)
+        if not user or not verify_password(payload.password, str(user.get("password_hash") or "")):
+            raise HTTPException(status_code=401, detail="Username atau password salah.")
+        canonical_username = str(user["username"])
+        token = create_session_token(canonical_username)
+        resp = JSONResponse({"ok": True, "username": canonical_username})
+        resp.set_cookie(
+            key=SESSION_COOKIE_NAME,
+            value=token,
+            max_age=SESSION_TTL_SECONDS,
+            httponly=True,
+            samesite="lax",
+            path="/",
+        )
+        return resp
+
+    @app.post("/api/auth/logout")
+    def auth_logout() -> JSONResponse:
+        resp = JSONResponse({"ok": True})
+        resp.delete_cookie(key=SESSION_COOKIE_NAME, path="/")
+        return resp
+
+    @app.get("/api/auth/me")
+    def auth_me(request: Request) -> dict[str, Any]:
+        username = getattr(request.state, "username", None)
+        return {
+            "authenticated": bool(username),
+            "username": username,
+            "auth_enabled": enforce_auth,
+        }
+
     @app.get("/", response_class=HTMLResponse)
     def index(request: Request) -> HTMLResponse:
         load_dotenv()
-        default_reviewer = os.getenv("REVIEWER_NAME", "member-1").strip() or "member-1"
+        session_user = getattr(request.state, "username", None)
+        default_reviewer = session_user or os.getenv("REVIEWER_NAME", "member-1").strip() or "member-1"
         raw_target = os.getenv("SUBMIT_TARGET_URL", "http://127.0.0.1:8001").strip() or "http://127.0.0.1:8001"
         portal_browser_url = raw_target.replace("http://mock-target:", "http://127.0.0.1:")
         return templates.TemplateResponse(
@@ -245,6 +328,7 @@ def create_app(
             name="index.html",
             context={
                 "default_reviewer": default_reviewer,
+                "auth_enabled": enforce_auth,
                 "submit_target_url": raw_target,
                 "portal_browser_url": portal_browser_url,
                 "asset_version": _compute_asset_version(),
@@ -511,7 +595,10 @@ def create_app(
         return res_dict
 
     @app.post("/api/pipeline/auto-submit")
-    async def pipeline_auto_submit(payload: Optional[AutoSubmitRequest] = None) -> dict[str, Any]:
+    async def pipeline_auto_submit(
+        request: Request,
+        payload: Optional[AutoSubmitRequest] = None,
+    ) -> dict[str, Any]:
         """Auto-submit batch ke portal target via Playwright (mode: review_first | full_auto)."""
         from src.submitter import validate_submit_target_url
 
@@ -522,7 +609,7 @@ def create_app(
             except ValueError as exc:
                 raise HTTPException(status_code=400, detail=str(exc)) from exc
 
-        reviewer = _resolve_reviewer(req.reviewer)
+        reviewer = _effective_reviewer(request, req.reviewer)
         cur_db = get_db()
         auto_approved = 0
 
@@ -589,6 +676,7 @@ def create_app(
     @app.post("/api/batches/{batch_id}/auto-submit")
     async def auto_submit_existing_batch(
         batch_id: int,
+        request: Request,
         payload: Optional[BatchAutoSubmitRequest] = None,
     ) -> dict[str, Any]:
         """Submit ulang / kirim batch yang sudah di-export ke portal target via Playwright."""
@@ -601,7 +689,7 @@ def create_app(
             except ValueError as exc:
                 raise HTTPException(status_code=400, detail=str(exc)) from exc
 
-        reviewer = _resolve_reviewer(req.reviewer)
+        reviewer = _effective_reviewer(request, req.reviewer)
         cur_db = get_db()
         if hasattr(cur_db, "fetch_batch_by_id"):
             target_batch = await asyncio.to_thread(cur_db.fetch_batch_by_id, batch_id)
@@ -624,21 +712,39 @@ def create_app(
 
     @app.get("/api/review/queue")
     def review_queue(
+        request: Request,
         limit: int = Query(default=15, ge=1, le=100),
         counts: bool = Query(default=True),
         exclude: Optional[str] = Query(default=None, max_length=2000),
+        reviewer: Optional[str] = Query(default=None, max_length=64),
     ) -> dict[str, Any]:
         """Galeri siap review. `counts=false` dan `exclude=1,2,3` dipakai UI saat refill."""
         cur_db = get_db()
         exclude_ids = [int(x) for x in (exclude or "").split(",") if x.strip().isdigit()][:200]
-        extra: dict[str, Any] = {"exclude_ids": exclude_ids} if exclude_ids else {}
+        session_user = getattr(request.state, "username", None)
+        clean_reviewer = session_user or (reviewer.strip() if reviewer and reviewer.strip() else None)
 
         counts_future = (
             _IO_POOL.submit(cur_db.get_status_counts)
             if counts and hasattr(cur_db, "get_status_counts")
             else None
         )
-        rows = cur_db.fetch_review_queue(statuses=REVIEWABLE_STATUSES, limit=limit, **extra)
+        reviewer_count_future = (
+            _IO_POOL.submit(cur_db.count_review_queue, clean_reviewer, REVIEWABLE_STATUSES)
+            if counts and clean_reviewer and hasattr(cur_db, "count_review_queue")
+            else None
+        )
+
+        extra: dict[str, Any] = {}
+        if exclude_ids:
+            extra["exclude_ids"] = exclude_ids
+        if clean_reviewer:
+            extra["reviewer"] = clean_reviewer
+        try:
+            rows = cur_db.fetch_review_queue(statuses=REVIEWABLE_STATUSES, limit=limit, **extra)
+        except TypeError:
+            extra.pop("reviewer", None)
+            rows = cur_db.fetch_review_queue(statuses=REVIEWABLE_STATUSES, limit=limit, **extra)
         items = _attach_many(cur_db, rows)
 
         payload: dict[str, Any] = {"items": items}
@@ -649,22 +755,30 @@ def create_app(
                     status_counts = counts_future.result(timeout=10)
                 except Exception:
                     status_counts = {}
+            review_queue_count = sum(status_counts.get(s, 0) for s in REVIEWABLE_STATUSES)
+            if reviewer_count_future is not None:
+                try:
+                    review_queue_count = reviewer_count_future.result(timeout=10)
+                except Exception:
+                    pass
             payload["counts"] = {
-                "review_queue": sum(status_counts.get(s, 0) for s in REVIEWABLE_STATUSES),
+                "total": sum(status_counts.values()),
+                "review_queue": review_queue_count,
                 "approved": status_counts.get("approved", 0),
                 "exported": status_counts.get("exported", 0),
                 "submitted": status_counts.get("submitted", 0),
                 "claimed_external": status_counts.get("claimed_external", 0),
                 "skipped": status_counts.get("skipped", 0),
+                "dead_or_blocked": status_counts.get("dead_or_blocked", 0),
                 "new": status_counts.get("new", 0),
                 "verified": status_counts.get("verified", 0),
             }
         return payload
 
     @app.post("/api/review/{url_id}/decide")
-    def decide_review(url_id: int, payload: ReviewDecisionRequest) -> dict[str, Any]:
+    def decide_review(url_id: int, request: Request, payload: ReviewDecisionRequest) -> dict[str, Any]:
         """Proses keputusan reviewer: A (approve), N (approve + note <= 140), X (skip)."""
-        reviewer = _resolve_reviewer(payload.reviewer)
+        reviewer = _effective_reviewer(request, payload.reviewer)
         target_status = "skipped" if payload.action == "skip" else "approved"
         fields: dict[str, Any] = {
             "reviewed_by": reviewer,
@@ -681,10 +795,10 @@ def create_app(
         return {"item": updated, "action": payload.action}
 
     @app.post("/api/export-next-20")
-    def export_next_20(payload: Optional[ExportNextRequest] = None) -> dict[str, Any]:
+    def export_next_20(request: Request, payload: Optional[ExportNextRequest] = None) -> dict[str, Any]:
         """Atomically claim up to 20 approved links, create a batch record, and mark exported."""
         req = payload or ExportNextRequest()
-        reviewer = _resolve_reviewer(req.reviewer)
+        reviewer = _effective_reviewer(request, req.reviewer)
         return get_db().export_next_batch(reviewer=reviewer, limit=req.limit)
 
     @app.get("/api/batches")
@@ -693,9 +807,9 @@ def create_app(
         return {"batches": get_db().fetch_batches(limit=limit)}
 
     @app.post("/api/batches/{batch_id}/status")
-    def mark_batch_status(batch_id: int, payload: SubmissionStatusRequest) -> dict[str, Any]:
+    def mark_batch_status(batch_id: int, request: Request, payload: SubmissionStatusRequest) -> dict[str, Any]:
         """Tandai semua link dalam 1 batch sebagai submitted atau claimed_external."""
-        reviewer = _resolve_reviewer(payload.reviewer)
+        reviewer = _effective_reviewer(request, payload.reviewer)
         updated = get_db().update_batch_urls_status(
             batch_id=batch_id,
             status=payload.status,
@@ -711,19 +825,19 @@ def create_app(
         }
 
     @app.post("/api/urls/{url_id}/status")
-    def mark_url_submission_status(url_id: int, payload: SubmissionStatusRequest) -> dict[str, Any]:
+    def mark_url_submission_status(url_id: int, request: Request, payload: SubmissionStatusRequest) -> dict[str, Any]:
         """Tandai 1 URL dalam batch sebagai submitted atau claimed_external."""
-        reviewer = _resolve_reviewer(payload.reviewer)
+        reviewer = _effective_reviewer(request, payload.reviewer)
         updated = get_db().update_status(url_id, status=payload.status, reviewed_by=reviewer)
         if updated is None:
             raise HTTPException(status_code=404, detail=f"URL id={url_id} tidak ditemukan.")
         return {"item": updated}
 
     @app.post("/api/review/lock")
-    def lock_next_for_review(payload: Optional[ReviewLockRequest] = None) -> dict[str, Any]:
+    def lock_next_for_review(request: Request, payload: Optional[ReviewLockRequest] = None) -> dict[str, Any]:
         """Atomically lock one URL for a reviewer to prevent collisions among 3 reviewers."""
         req = payload or ReviewLockRequest()
-        reviewer = _resolve_reviewer(req.reviewer)
+        reviewer = _effective_reviewer(request, req.reviewer)
         row = get_db().lock_for_review(
             reviewer=reviewer,
             url_id=req.url_id,

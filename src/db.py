@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import os
 from pathlib import Path
 from typing import Any, Optional, Sequence, Union
@@ -149,15 +149,25 @@ class SupabaseDB:
         resp.raise_for_status()
         return resp.json()
 
+    @staticmethod
+    def _reviewer_lock_or_filter(reviewer: str, lock_ttl_minutes: int = 5) -> str:
+        """Build PostgREST `or` filter: unlocked, locked by this reviewer, or lock expired."""
+        safe_rev = reviewer.strip().replace('"', "").replace(",", "").replace("(", "").replace(")", "")
+        cutoff = (datetime.now(timezone.utc) - timedelta(minutes=max(1, lock_ttl_minutes))).isoformat()
+        return f'(locked_by.is.null,locked_by.eq."{safe_rev}",locked_at.lt.{cutoff})'
+
     def fetch_review_queue(
         self,
         statuses: Sequence[str] = ("ai_scored", "triaged", "verified"),
         limit: int = 30,
         exclude_ids: Sequence[int] = (),
+        reviewer: Optional[str] = None,
+        lock_ttl_minutes: int = 5,
     ) -> list[dict[str, Any]]:
         """Ambil antrean review (screenshot + info AI), urut confidence tertinggi.
 
         `exclude_ids` dipakai UI saat refill agar item yang sudah dimuat tidak ditarik lagi.
+        Jika `reviewer` diisi, item yang sedang dikunci reviewer lain (dalam TTL) tidak ikut ditarik.
         """
         joined = ",".join(statuses)
         params: dict[str, str] = {
@@ -167,6 +177,8 @@ class SupabaseDB:
         }
         if exclude_ids:
             params["id"] = "not.in.(" + ",".join(str(int(i)) for i in exclude_ids) + ")"
+        if reviewer and reviewer.strip():
+            params["or"] = self._reviewer_lock_or_filter(reviewer, lock_ttl_minutes)
         resp = self._client.get(
             f"{self.base_url}/rest/v1/urls",
             params=params,
@@ -174,6 +186,33 @@ class SupabaseDB:
         )
         resp.raise_for_status()
         return resp.json()
+
+    def count_review_queue(
+        self,
+        reviewer: Optional[str] = None,
+        statuses: Sequence[str] = ("ai_scored", "triaged", "verified"),
+        lock_ttl_minutes: int = 5,
+    ) -> int:
+        """Hitung tepat jumlah URL siap review untuk reviewer tertentu (kecualikan yang dikunci reviewer lain)."""
+        joined = ",".join(statuses)
+        params: dict[str, str] = {
+            "status": f"in.({joined})",
+            "select": "id",
+        }
+        if reviewer and reviewer.strip():
+            params["or"] = self._reviewer_lock_or_filter(reviewer, lock_ttl_minutes)
+        resp = self._client.head(
+            f"{self.base_url}/rest/v1/urls",
+            params=params,
+            headers=self._headers({"Prefer": "count=exact"}),
+        )
+        resp.raise_for_status()
+        content_range = resp.headers.get("content-range", "")
+        if "/" in content_range:
+            total_str = content_range.rsplit("/", 1)[-1].strip()
+            if total_str.isdigit():
+                return int(total_str)
+        return 0
 
     def get_status_counts(self) -> dict[str, int]:
         """Hitung jumlah baris per status via SQL GROUP BY RPC (fallback ke scan jika RPC belum ada)."""
@@ -487,3 +526,46 @@ class SupabaseDB:
                 continue
             out[path] = signed if signed.startswith("http") else f"{self.base_url}/storage/v1{signed}"
         return out
+
+    # --- Reviewer Authentication (public.users) ---
+
+    def get_user_by_username(self, username: str) -> Optional[dict[str, Any]]:
+        """Ambil 1 akun reviewer berdasarkan username (case-insensitive)."""
+        clean = username.strip()
+        if not clean or any(ch in clean for ch in ("*", "%", ",", "(", ")")):
+            return None
+        resp = self._client.get(
+            f"{self.base_url}/rest/v1/users",
+            params={
+                "username": f"ilike.{clean}",
+                "select": "id,username,password_hash,created_at,updated_at",
+                "limit": "1",
+            },
+            headers=self._headers(),
+        )
+        resp.raise_for_status()
+        rows = resp.json() if resp.content else []
+        return rows[0] if rows else None
+
+    def update_user_password(self, username: str, password_hash: str) -> bool:
+        """Perbarui password_hash untuk akun reviewer."""
+        clean = username.strip()
+        if not clean:
+            return False
+        resp = self._client.patch(
+            f"{self.base_url}/rest/v1/users",
+            params={"username": f"eq.{clean}"},
+            headers=self._headers(
+                {
+                    "Content-Type": "application/json",
+                    "Prefer": "return=representation",
+                }
+            ),
+            json={
+                "password_hash": password_hash,
+                "updated_at": datetime.now(timezone.utc).isoformat(),
+            },
+        )
+        resp.raise_for_status()
+        rows = resp.json() if resp.content else []
+        return bool(rows)
