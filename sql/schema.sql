@@ -194,3 +194,14 @@ GRANT EXECUTE ON FUNCTION public.export_next_batch(TEXT, INTEGER) TO service_rol
 
 REVOKE ALL ON FUNCTION public.status_counts() FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.status_counts() TO service_role;
+
+-- Tabel akun reviewer untuk autentikasi dashboard bersama (tanpa bergantung pada REVIEWER_NAME di .env).
+CREATE TABLE IF NOT EXISTS public.users (
+    id BIGSERIAL PRIMARY KEY,
+    username TEXT NOT NULL UNIQUE,
+    password_hash TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+ALTER TABLE public.users ENABLE ROW LEVEL SECURITY;

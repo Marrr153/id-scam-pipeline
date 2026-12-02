@@ -60,7 +60,12 @@ python3 -m unittest discover -s tests -v
 
 # 4. Test URLs directly from the CLI
 python3 -m src.normalizer "https://www.TokoBudi.id/?utm=ig#promo" "tokobudi.id/Produk"
+
+#5 Run normalizer with Dashboard UI
+python -m uvicorn src.app:app --host 127.0.0.1 --port 8000 --reload
 ```
+
+
 
 To install the full pipeline dependencies inside a virtual environment:
 
