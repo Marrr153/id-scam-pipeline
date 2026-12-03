@@ -93,6 +93,10 @@
       filterAll: "Semua",
       filterIllegal: "Ilegal",
       filterJudol: "Judol",
+      filterUnscored: "Belum Dinilai",
+      btnLoadMore: "Muat Lebih Banyak (+30)",
+      loadingMore: "Memuat...",
+      emptyQueueUnscored: "Tidak ada situs Belum Dinilai AI saat ini. Semua situs terverifikasi sudah dinilai AI.",
       goExportBtn: "Ke Ekspor & Lapor →",
       inspectorEmpty: "Pilih kartu di galeri atau buka tab Kumpulkan untuk mengambil situs baru.",
       zoomHint: "Klik untuk memperbesar gambar",
@@ -241,6 +245,10 @@
       filterAll: "All",
       filterIllegal: "Illegal Only",
       filterJudol: "Gambling",
+      filterUnscored: "Unscored",
+      btnLoadMore: "Load More (+30)",
+      loadingMore: "Loading...",
+      emptyQueueUnscored: "No unscored sites right now. All verified sites have already been scored by AI.",
       goExportBtn: "Go to Export →",
       inspectorEmpty: "Select a card from the gallery or open the Collect tab to fetch new sites.",
       zoomHint: "Click to zoom image",
@@ -439,6 +447,9 @@
     btnFilterAll: document.getElementById("btnFilterAll"),
     btnFilterIllegal: document.getElementById("btnFilterIllegal"),
     btnFilterJudol: document.getElementById("btnFilterJudol"),
+    btnFilterUnscored: document.getElementById("btnFilterUnscored"),
+    galleryFooter: document.getElementById("galleryFooter"),
+    btnLoadMore: document.getElementById("btnLoadMore"),
     btnTheme: document.getElementById("btnTheme"),
     themeIconSun: document.getElementById("themeIconSun"),
     themeIconMoon: document.getElementById("themeIconMoon"),
@@ -529,6 +540,9 @@
   els.noteInput.addEventListener("input", updateNoteCounter);
 
   function visibleItems() {
+    if (state.filterMode === "unscored") {
+      return state.items.filter((item) => item.status === "verified" || item.ai_confidence == null);
+    }
     if (state.filterMode === "judol") {
       return state.items.filter((item) => String(item.ai_category || "").toLowerCase() === "judol");
     }
@@ -539,6 +553,10 @@
       });
     }
     return state.items;
+  }
+
+  function queueScopeParam() {
+    return state.filterMode === "unscored" ? "&scope=unscored" : "";
   }
 
   function currentItem() {
@@ -1153,15 +1171,27 @@
   }
 
   /* Review Gallery & Inspector */
+  function syncLoadMoreUi() {
+    if (!els.galleryFooter || !els.btnLoadMore) return;
+    const show = !state.loading && !state.exhausted && state.items.length > 0;
+    els.galleryFooter.hidden = !show;
+    els.btnLoadMore.disabled = state.fetching;
+    els.btnLoadMore.textContent = state.fetching ? t("loadingMore") : t("btnLoadMore");
+  }
+
   function syncFilterUi() {
     if (els.btnFilterAll) els.btnFilterAll.classList.toggle("active", state.filterMode === "all");
     if (els.btnFilterIllegal) els.btnFilterIllegal.classList.toggle("active", state.filterMode === "illegal");
     if (els.btnFilterJudol) els.btnFilterJudol.classList.toggle("active", state.filterMode === "judol");
+    if (els.btnFilterUnscored) els.btnFilterUnscored.classList.toggle("active", state.filterMode === "unscored");
     if (els.filterSummary) {
       const shown = visibleItems().length;
-      const totalQ = Number(els.cntQueue?.textContent) || shown;
+      const totalQ = state.filterMode === "unscored"
+        ? (state.counts?.verified ?? shown)
+        : (Number(els.cntQueue?.textContent) || shown);
       els.filterSummary.textContent = `${shown}/${totalQ}`;
     }
+    syncLoadMoreUi();
   }
 
   function skeletonCards(n) {
@@ -1219,9 +1249,11 @@
       return;
     }
     if (!list.length) {
-      const msg = state.items.length
-        ? t("emptyQueueIllegal", { n: state.items.length })
-        : t("emptyQueueAll");
+      const msg = state.filterMode === "unscored"
+        ? t("emptyQueueUnscored")
+        : (state.items.length
+          ? t("emptyQueueIllegal", { n: state.items.length })
+          : t("emptyQueueAll"));
       els.gallery.innerHTML = `<div class="empty-state">${escapeHtml(msg)}</div>`;
       if (withInspector) renderInspector();
       return;
@@ -1337,7 +1369,7 @@
     if (state.loading) renderGallery();
     try {
       const res = await fetch(
-        `/api/review/queue?limit=${PAGE_SIZE}&reviewer=${encodeURIComponent(getReviewer())}`
+        `/api/review/queue?limit=${PAGE_SIZE}&reviewer=${encodeURIComponent(getReviewer())}${queueScopeParam()}`
       );
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
@@ -1363,18 +1395,22 @@
     }
   }
 
-  async function maybeRefill() {
+  async function maybeRefill(force = false, batchSize = PAGE_SIZE) {
     if (state.loading || state.fetching || state.exhausted) return;
-    if (visibleItems().length > REFILL_THRESHOLD) return;
+    if (!force && visibleItems().length > REFILL_THRESHOLD) return;
     const epoch = state.epoch;
     const heldIds = [...state.items.map((i) => i.id), ...state.pending.keys()];
-    const exclude = heldIds.slice(-150).join(",");
+    const useOffset = force || heldIds.length > 150;
+    const pageParam = useOffset
+      ? `&offset=${state.items.length + state.pending.size}`
+      : `&exclude=${encodeURIComponent(heldIds.slice(-150).join(","))}`;
     state.fetching = true;
+    syncLoadMoreUi();
     const prevVisibleCount = visibleItems().length;
     if (!prevVisibleCount) renderGallery(false);
     try {
       const res = await fetch(
-        `/api/review/queue?limit=${PAGE_SIZE}&counts=false&reviewer=${encodeURIComponent(getReviewer())}&exclude=${encodeURIComponent(exclude)}`
+        `/api/review/queue?limit=${batchSize}&counts=false&reviewer=${encodeURIComponent(getReviewer())}${pageParam}${queueScopeParam()}`
       );
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
@@ -1383,7 +1419,7 @@
       const fetched = data.items || [];
       const known = new Set(state.items.map((i) => i.id));
       const fresh = fetched.filter((i) => !known.has(i.id) && !state.pending.has(i.id));
-      state.exhausted = fetched.length < PAGE_SIZE;
+      state.exhausted = fetched.length < batchSize;
       if (fresh.length) {
         const startIdx = state.items.length;
         state.items.push(...fresh);
@@ -1392,7 +1428,7 @@
           state.selectedIndex = listAfter.length ? 0 : -1;
           renderGallery();
           if (listAfter.length && state.activeTab === "review") scheduleLock(listAfter[0].id);
-        } else if (state.filterMode === "all") {
+        } else if (state.filterMode === "all" || state.filterMode === "unscored") {
           const me = getReviewer();
           els.gallery.insertAdjacentHTML(
             "beforeend",
@@ -1405,12 +1441,15 @@
         preloadAhead();
       } else if (!visibleItems().length) {
         renderGallery();
+      } else {
+        syncFilterUi();
       }
     } catch (err) {
       state.fetching = false;
       if (!visibleItems().length) renderGallery();
     } finally {
       state.fetching = false;
+      syncLoadMoreUi();
     }
   }
 
@@ -1688,8 +1727,17 @@
   document.getElementById("btnTriageImport").addEventListener("click", runTriageImport);
 
   function setFilterMode(mode) {
-    state.filterMode = (mode === "illegal" || mode === "judol") ? mode : "all";
+    const nextMode = (mode === "illegal" || mode === "judol" || mode === "unscored") ? mode : "all";
+    const scopeChanged = (state.filterMode === "unscored") !== (nextMode === "unscored");
+    state.filterMode = nextMode;
     localStorage.setItem("gallery_filter", state.filterMode);
+    if (scopeChanged) {
+      state.items = [];
+      state.exhausted = false;
+      state.selectedIndex = -1;
+      loadQueue();
+      return;
+    }
     const list = visibleItems();
     state.selectedIndex = list.length ? 0 : -1;
     renderGallery();
@@ -1702,6 +1750,8 @@
   if (els.btnFilterAll) els.btnFilterAll.addEventListener("click", () => setFilterMode("all"));
   if (els.btnFilterIllegal) els.btnFilterIllegal.addEventListener("click", () => setFilterMode("illegal"));
   if (els.btnFilterJudol) els.btnFilterJudol.addEventListener("click", () => setFilterMode("judol"));
+  if (els.btnFilterUnscored) els.btnFilterUnscored.addEventListener("click", () => setFilterMode("unscored"));
+  if (els.btnLoadMore) els.btnLoadMore.addEventListener("click", () => maybeRefill(true, 30));
 
   document.getElementById("btnRefresh").addEventListener("click", () => Promise.all([loadQueue(), loadBatches()]));
   document.getElementById("btnRefreshBatches").addEventListener("click", loadBatches);

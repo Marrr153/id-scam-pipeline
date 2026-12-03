@@ -714,15 +714,23 @@ def create_app(
     def review_queue(
         request: Request,
         limit: int = Query(default=15, ge=1, le=100),
+        offset: int = Query(default=0, ge=0, le=50000),
         counts: bool = Query(default=True),
         exclude: Optional[str] = Query(default=None, max_length=2000),
         reviewer: Optional[str] = Query(default=None, max_length=64),
+        scope: Literal["all", "unscored", "ai_scored"] = Query(default="all"),
     ) -> dict[str, Any]:
-        """Galeri siap review. `counts=false` dan `exclude=1,2,3` dipakai UI saat refill."""
+        """Galeri siap review. `counts=false`, `exclude=1,2,3`, & `scope=unscored` dipakai UI."""
         cur_db = get_db()
         exclude_ids = [int(x) for x in (exclude or "").split(",") if x.strip().isdigit()][:200]
         session_user = getattr(request.state, "username", None)
         clean_reviewer = session_user or (reviewer.strip() if reviewer and reviewer.strip() else None)
+        if scope == "unscored":
+            query_statuses: tuple[str, ...] = ("verified",)
+        elif scope == "ai_scored":
+            query_statuses = ("ai_scored", "triaged")
+        else:
+            query_statuses = REVIEWABLE_STATUSES
 
         counts_future = (
             _IO_POOL.submit(cur_db.get_status_counts)
@@ -740,11 +748,14 @@ def create_app(
             extra["exclude_ids"] = exclude_ids
         if clean_reviewer:
             extra["reviewer"] = clean_reviewer
+        if offset > 0:
+            extra["offset"] = offset
         try:
-            rows = cur_db.fetch_review_queue(statuses=REVIEWABLE_STATUSES, limit=limit, **extra)
+            rows = cur_db.fetch_review_queue(statuses=query_statuses, limit=limit, **extra)
         except TypeError:
             extra.pop("reviewer", None)
-            rows = cur_db.fetch_review_queue(statuses=REVIEWABLE_STATUSES, limit=limit, **extra)
+            extra.pop("offset", None)
+            rows = cur_db.fetch_review_queue(statuses=query_statuses, limit=limit, **extra)
         items = _attach_many(cur_db, rows)
 
         payload: dict[str, Any] = {"items": items}

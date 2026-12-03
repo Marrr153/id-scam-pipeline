@@ -393,6 +393,8 @@ class TestAppAtomicExport(unittest.TestCase):
         self.assertIn('data-batch-filter="claimed"', html.text)
         self.assertIn('id="btnTheme"', html.text)
         self.assertIn('id="btnFilterIllegal"', html.text)
+        self.assertIn('id="btnFilterUnscored"', html.text)
+        self.assertIn('id="btnLoadMore"', html.text)
         self.assertIn("Ilegal", html.text)
         self.assertIn('href="/static/styles.css?v=', html.text)
         self.assertIn('src="/static/app.js?v=', html.text)
@@ -422,6 +424,11 @@ class TestAppAtomicExport(unittest.TestCase):
         q_refill_data = q_refill.json()
         self.assertEqual([item["id"] for item in q_refill_data["items"]], [2, 3])
         self.assertNotIn("counts", q_refill_data)
+
+        q_unscored = client.get("/api/review/queue?scope=unscored")
+        self.assertEqual(q_unscored.status_code, 200)
+        q_unscored_data = q_unscored.json()
+        self.assertEqual([item["id"] for item in q_unscored_data["items"]], [3])
 
         # 3. A (approve), N (approve_note), X (skip)
         r_a = client.post("/api/review/1/decide", json={"reviewer": "member-1", "action": "approve"})

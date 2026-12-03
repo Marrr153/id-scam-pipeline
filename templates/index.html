@@ -423,6 +423,7 @@
             <button id="btnFilterAll" type="button" class="seg-btn active" data-filter="all" data-i18n="filterAll">Semua</button>
             <button id="btnFilterIllegal" type="button" class="seg-btn" data-filter="illegal" data-i18n="filterIllegal">Ilegal</button>
             <button id="btnFilterJudol" type="button" class="seg-btn" data-filter="judol" data-i18n="filterJudol">Judol</button>
+            <button id="btnFilterUnscored" type="button" class="seg-btn" data-filter="unscored" data-i18n="filterUnscored">Belum Dinilai</button>
           </div>
         </div>
         <div class="toolbar-right">
@@ -441,7 +442,12 @@
       </div>
 
       <div class="workspace" aria-label="Area review situs">
-        <div id="gallery" class="gallery" aria-label="Galeri tangkapan layar situs"></div>
+        <div class="gallery-col">
+          <div id="gallery" class="gallery" aria-label="Galeri tangkapan layar situs"></div>
+          <div id="galleryFooter" class="gallery-footer" hidden>
+            <button id="btnLoadMore" type="button" class="btn btn-secondary btn-md" data-i18n="btnLoadMore">Muat Lebih Banyak (+30)</button>
+          </div>
+        </div>
 
         <aside class="surface-card inspector" id="inspector" aria-label="Detail situs terpilih">
           <div id="inspectorSkeleton" class="inspector-skel" aria-hidden="true">
