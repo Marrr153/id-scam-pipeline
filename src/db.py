@@ -163,6 +163,7 @@ class SupabaseDB:
         exclude_ids: Sequence[int] = (),
         reviewer: Optional[str] = None,
         lock_ttl_minutes: int = 5,
+        offset: int = 0,
     ) -> list[dict[str, Any]]:
         """Ambil antrean review (screenshot + info AI), urut confidence tertinggi.
 
@@ -175,6 +176,8 @@ class SupabaseDB:
             "order": "ai_confidence.desc.nullslast,id.asc",
             "limit": str(max(1, limit)),
         }
+        if offset > 0:
+            params["offset"] = str(int(offset))
         if exclude_ids:
             params["id"] = "not.in.(" + ",".join(str(int(i)) for i in exclude_ids) + ")"
         if reviewer and reviewer.strip():

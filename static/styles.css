@@ -969,11 +969,23 @@ input:focus, select:focus, textarea:focus {
   gap: 18px;
   align-items: start;
 }
+.gallery-col {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
 .gallery {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(264px, 1fr));
   gap: 14px;
 }
+.gallery-footer {
+  display: flex;
+  justify-content: center;
+  padding: 4px 0 12px;
+}
+.gallery-footer[hidden] { display: none; }
 .card {
   background: var(--surface);
   border: 1px solid var(--border);
